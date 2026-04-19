@@ -1,7 +1,7 @@
 {
   "meta": {
     "schema_version": "2.0",
-    "last_updated": "2026-04-20 01:02",
+    "last_updated": "2026-04-20 01:24",
     "note": "공개 가능 필드만 포함. 금액·수량·비중 정보는 루트 portfolio.json(로컬 전용)에서 제거됨.",
     "target_stop_rationale": "시드 9천만 + 약간 공격적 리스크 테이킹(스케일 7/10). Target=애널리스트 컨센서스 상단 또는 +25% upside, Stop=이익 종목은 평단 위 trailing, 손실 종목은 평단 -12~-16% 또는 기술적 지지선. Regime: Reflation(2026-04-20 기준).",
     "generator": "build.py v2"
@@ -15,7 +15,7 @@
       "target_price_krw": 280000,
       "stop_price_krw": 180000,
       "thesis": "메모리 슈퍼사이클. Q1 2026 OP 57.2조(전년 8배), HBM3E 가격 +20%, HBM4 Q1 shift. Goldman KOSPI target 7,000 상향(+12.4%)의 엔진. Stop은 평단(141,747) 위 180,000으로 trailing — 이익 소진해도 원금 보전.",
-      "short_target_price_krw": 233759,
+      "short_target_price_krw": 238400,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": null
     },
@@ -27,7 +27,7 @@
       "target_price_krw": 650000,
       "stop_price_krw": 489000,
       "thesis": "Backlog 3년치(가스선 70%), 2026 수주 target $20.42B. 2025 이익 전년 3배. 현재 -10.19% 손실. 조선 사이클 후반이지만 selective order taking로 마진 개선 여지. Stop은 평단(575,647) -15% — 조선 사이클 종료 시그널 대비.",
-      "short_target_price_krw": 556850,
+      "short_target_price_krw": 561600,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": "평단 아래 상태. 단기 목표는 기술적 회복선이지 평단 회복 보장 아님"
     },
@@ -39,7 +39,7 @@
       "target_price_krw": 240000,
       "stop_price_krw": 150000,
       "thesis": "파이프라인 이벤트 드리븐. 바이오 기본 변동성 큼. 현재 -9.74%, 기술특례 일정 등 catalyst 확인 필요. Target 240,000은 +47% upside — 바이오 특성상 큰 폭. Stop 150,000은 평단(179,788) -16.6% — 바이오는 stop을 약간 넓게 주되 터치 시 전량 청산.",
-      "short_target_price_krw": 175006,
+      "short_target_price_krw": 188975,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": "평단 아래 상태. 단기 목표는 기술적 회복선이지 평단 회복 보장 아님"
     },
@@ -51,7 +51,7 @@
       "target_price_krw": 110000,
       "stop_price_krw": 72000,
       "thesis": "전력망·ESS 구조적 수요. 소형주라 변동성 큼. 섹터 동행 시 LS ELECTRIC·HD현대일렉과 상관. Stop은 평단(80,743) -10.8% — 소형주 기준으로 타이트.",
-      "short_target_price_krw": 92527,
+      "short_target_price_krw": 94530,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": null
     },
@@ -63,7 +63,7 @@
       "target_price_krw": 620000,
       "stop_price_krw": 470000,
       "thesis": "EV·HEV 믹스 전환 및 수출 환율 수혜. 매크로 reflation 국면에서 cyclical 수혜. 정보 제한적이라 중립적 공격. Stop은 평단(493,062) -4.7% trailing.",
-      "short_target_price_krw": 567350,
+      "short_target_price_krw": 566700,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": null
     },
@@ -75,7 +75,7 @@
       "target_price_krw": 120000,
       "stop_price_krw": 82000,
       "thesis": "한국 건설 회복 베팅. 부동산 경기·PF 리스크 잔존. Target 120,000은 +27% upside. Stop은 평단(94,084) -12.8% — 건설업 변동성 감안 여유.",
-      "short_target_price_krw": 105441,
+      "short_target_price_krw": 105505,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": null
     },
@@ -87,7 +87,7 @@
       "target_price_krw": 50000,
       "stop_price_krw": 33000,
       "thesis": "한국 건설 회복 + 해외 프로젝트. DL이앤씨와 상관 높음(건설 클러스터 리스크). Stop 33,000은 평단(38,620) -14.6%.",
-      "short_target_price_krw": 42023,
+      "short_target_price_krw": 42850,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": null
     },
@@ -99,7 +99,7 @@
       "target_price_krw": 1300000,
       "stop_price_krw": 880000,
       "thesis": "NH 증권 target 120만원 상향(3월), 2026 수주 target $4.22B(+10.5%), 마진 27.6%. AI 데이터센터·전력망 전환·ESS 삼중 드라이브. Stop 880,000은 평단(902,250) -2.5% 강한 trailing.",
-      "short_target_price_krw": 1162343,
+      "short_target_price_krw": 1161550,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": null
     },
@@ -112,7 +112,7 @@
       "target_price_krw": 48000,
       "stop_price_krw": 32000,
       "thesis": "전력/AI 테마 섹터 프록시 ETF. 개별 종목 리스크 분산되지만 테마 전환 시 전체가 같이 빠짐. Stop 32,000은 평단(32,250) 근접 — 테마 종료 시 빠른 exit. 보유 4종목의 헤지가 아닌 중첩 노출임 유의.",
-      "short_target_price_krw": 40794,
+      "short_target_price_krw": 41708,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": null
     },
@@ -124,7 +124,7 @@
       "target_price_krw": 240000,
       "stop_price_krw": 150000,
       "thesis": "부산 플랜트 확장으로 미국·유럽 송전 시장 진입. AI 데이터센터 전력 레버리지. 이익 +19.77%, stop 150,000은 평단(156,725) 근접 trailing — 이미 확보한 이익 보호.",
-      "short_target_price_krw": 200810,
+      "short_target_price_krw": 205225,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": null
     },
@@ -136,7 +136,7 @@
       "target_price_krw": 480000,
       "stop_price_krw": 330000,
       "thesis": "철강 + 이차전지 양면 노출. 경기 민감. 2차전지 사이클 회복 베팅. Stop은 평단(384,000) -14% — 2차전지 재조정 버퍼 확보.",
-      "short_target_price_krw": 412459,
+      "short_target_price_krw": 418250,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": null
     },
@@ -148,7 +148,7 @@
       "target_price_krw": 1400000,
       "stop_price_krw": 950000,
       "thesis": "HBM 리더 프리미엄. FY OP 전망 216조. Korea Investment Securities +28% 상향. DRAM 가격 +70% 전망. Stop 950,000은 평단(844,909) 위 +12%. 절대가 1,000,000 이탈 시 재평가.",
-      "short_target_price_krw": 1221720,
+      "short_target_price_krw": 1223200,
       "short_target_method": "min(ATR_2σ, long_target × 35%)",
       "short_target_note": null
     }
