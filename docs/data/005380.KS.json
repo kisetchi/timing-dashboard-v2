@@ -1,7 +1,7 @@
 {
   "meta": {
     "ticker": "005380.KS",
-    "generated_at": "2026-04-19T17:59:12.831829+00:00",
+    "generated_at": "2026-04-19T23:51:34.420574+00:00",
     "generator": "stock-data-prep v0.2",
     "context_note": "",
     "horizon": "",
@@ -17,9 +17,9 @@
     "currency": "KRW",
     "day_high": 548000.0,
     "day_low": 531000.0,
-    "volume": 693316,
+    "volume": 724452,
     "as_of": "2026-04-17",
-    "fetched_at": "2026-04-19T17:59:17.651011+00:00"
+    "fetched_at": "2026-04-19T23:51:39.619600+00:00"
   },
   "ohlcv_6m": [
     {
@@ -1052,7 +1052,7 @@
       "high": 548000.0,
       "low": 531000.0,
       "close": 538000.0,
-      "volume": 693316
+      "volume": 724452
     }
   ],
   "fundamentals": {
@@ -4699,7 +4699,7 @@
       "last": 17.479999542236328,
       "previous_close": 17.940000534057617,
       "change_pct": -2.564108016318145,
-      "fetched_at": "2026-04-19T17:59:24.086213+00:00"
+      "fetched_at": "2026-04-19T23:51:46.055064+00:00"
     }
   },
   "earnings_history": [],

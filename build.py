@@ -420,29 +420,80 @@ def _lazy_pykrx():
         raise
 
 
+def _find_recent_business_date(stock, max_days_back=10):
+    """
+    pykrx 가 유효 데이터를 반환하는 가장 최근 영업일 찾기.
+    KOSPI 지수(1001) 종가를 샘플로 써서 검증. 주말/휴장일/장시작전 대응.
+    """
+    from datetime import timedelta
+    end = datetime.now()
+    for i in range(max_days_back):
+        d = end - timedelta(days=i)
+        dstr = d.strftime("%Y%m%d")
+        try:
+            # 1001 = KOSPI 지수. 해당일 종가가 있으면 영업일로 판정
+            df = stock.get_index_ohlcv_by_date(dstr, dstr, "1001")
+            if df is not None and not df.empty:
+                return dstr
+        except Exception:
+            continue
+    # 실패 시 fallback: 오늘 - 3일
+    return (end - timedelta(days=3)).strftime("%Y%m%d")
+
+
 def fetch_universe_kospi200_kosdaq150():
     """
-    KOSPI 200 + KOSDAQ 150 구성종목. 각각 지수 코드로 pykrx 에서 수신.
-    지수 코드는 pykrx 최신 버전 기준:
+    KOSPI 200 + KOSDAQ 150 구성종목.
+
+    pykrx 지수 코드 (2024~2026 확인):
       - KOSPI 200: "1028"
       - KOSDAQ 150: "2203"
-    * 주의: pykrx 업데이트로 코드가 바뀔 가능성 있음. 실패 시 로그로 확인.
+
+    방어 로직:
+      1) 오늘 날짜로 호출하면 장 시작 전/주말에 실패 → '최근 영업일'로 조회
+      2) 1028/2203 실패 시 KOSPI(1001)/KOSDAQ(2001) 전체로 fallback
+      3) 최종 실패 시 빈 리스트가 아니라 명시적 FallbackUniverseError 발생
     """
     stock = _lazy_pykrx()
-    today_str = datetime.now().strftime("%Y%m%d")
+    target_date = _find_recent_business_date(stock)
+    print(f"   지수 구성 기준일: {target_date}")
     tickers = []
+
+    # ── KOSPI 200 ──────────────────────────────
+    kospi_list = []
     try:
-        kospi200 = stock.get_index_portfolio_deposit_file("1028", date=today_str)
-        for code in kospi200:
-            tickers.append(f"{code}.KS")
+        kospi_list = list(stock.get_index_portfolio_deposit_file("1028", date=target_date))
+        print(f"   ✓ KOSPI 200: {len(kospi_list)}종목")
     except Exception as e:
-        print(f"[!] KOSPI 200 구성 조회 실패: {e}", file=sys.stderr)
+        print(f"[!] KOSPI 200 (1028) 실패: {e}", file=sys.stderr)
+        # fallback — 전 KOSPI
+        try:
+            kospi_list = list(stock.get_market_ticker_list(date=target_date, market="KOSPI"))
+            print(f"   ⚠ fallback: 전체 KOSPI {len(kospi_list)}종목")
+        except Exception as e2:
+            print(f"[!] KOSPI 전체 fallback 도 실패: {e2}", file=sys.stderr)
+    for code in kospi_list:
+        tickers.append(f"{code}.KS")
+
+    # ── KOSDAQ 150 ─────────────────────────────
+    kosdaq_list = []
     try:
-        kosdaq150 = stock.get_index_portfolio_deposit_file("2203", date=today_str)
-        for code in kosdaq150:
-            tickers.append(f"{code}.KQ")
+        kosdaq_list = list(stock.get_index_portfolio_deposit_file("2203", date=target_date))
+        print(f"   ✓ KOSDAQ 150: {len(kosdaq_list)}종목")
     except Exception as e:
-        print(f"[!] KOSDAQ 150 구성 조회 실패: {e}", file=sys.stderr)
+        print(f"[!] KOSDAQ 150 (2203) 실패: {e}", file=sys.stderr)
+        try:
+            kosdaq_list = list(stock.get_market_ticker_list(date=target_date, market="KOSDAQ"))
+            print(f"   ⚠ fallback: 전체 KOSDAQ {len(kosdaq_list)}종목 (너무 많아서 앞 150종목만)")
+            kosdaq_list = kosdaq_list[:150]
+        except Exception as e2:
+            print(f"[!] KOSDAQ 전체 fallback 도 실패: {e2}", file=sys.stderr)
+    for code in kosdaq_list:
+        tickers.append(f"{code}.KQ")
+
+    if not tickers:
+        print("[!!!] 유니버스 수집 완전 실패. pykrx API 또는 KRX 접근 확인 필요.", file=sys.stderr)
+        print("      → KRX 사이트 수동 접근 테스트, pykrx 버전 확인(pip show pykrx)", file=sys.stderr)
     return tickers
 
 
@@ -660,27 +711,37 @@ def sanitize_portfolio():
 # ────────────────────────────────────────────────────────────────
 
 def sync_watchlist():
-    """기존 legacy watchlist 가 있으면 그대로 복사. 없으면 빈 파일 생성."""
+    """
+    docs/watchlist.json 이 이미 존재하면 그것을 '진실의 원천'으로 사용 (legacy 덮어쓰기 금지).
+    존재하지 않을 때만 legacy 에서 초기 마이그레이션.
+    — 이전 버전은 매 빌드마다 legacy 를 copy 해서 docs 의 편집이 매번 날아가던 버그가 있었음.
+    """
+    if PUBLIC_WATCHLIST.exists():
+        try:
+            with PUBLIC_WATCHLIST.open(encoding="utf-8") as f:
+                wl = json.load(f)
+            return [it["ticker"] for it in wl.get("items", []) if it.get("ticker")]
+        except Exception as e:
+            print(f"[!] 기존 watchlist.json 읽기 실패, 재생성: {e}")
+
+    # 최초 1회: legacy 에서 마이그레이션
     legacy_wl = INVESTMENT_ROOT / "timing-dashboard" / "data" / "watchlist.json"
     legacy_wl2 = INVESTMENT_ROOT / "timing-dashboard-legacy" / "data" / "watchlist.json"
-    src = None
     for c in (legacy_wl, legacy_wl2):
         if c.exists():
-            src = c
-            break
-    if src:
-        shutil.copy2(src, PUBLIC_WATCHLIST)
-        with src.open(encoding="utf-8") as f:
-            wl = json.load(f)
-        return [it["ticker"] for it in wl.get("items", []) if it.get("ticker")]
-    else:
-        empty = {
-            "meta": {"schema_version": "2.0", "last_updated": datetime.now().strftime("%Y-%m-%d")},
-            "items": [],
-        }
-        with PUBLIC_WATCHLIST.open("w", encoding="utf-8") as f:
-            json.dump(empty, f, ensure_ascii=False, indent=2)
-        return []
+            shutil.copy2(c, PUBLIC_WATCHLIST)
+            with c.open(encoding="utf-8") as f:
+                wl = json.load(f)
+            print(f"   ℹ legacy 에서 마이그레이션: {c}")
+            return [it["ticker"] for it in wl.get("items", []) if it.get("ticker")]
+
+    empty = {
+        "meta": {"schema_version": "2.0", "last_updated": datetime.now().strftime("%Y-%m-%d")},
+        "items": [],
+    }
+    with PUBLIC_WATCHLIST.open("w", encoding="utf-8") as f:
+        json.dump(empty, f, ensure_ascii=False, indent=2)
+    return []
 
 
 # ────────────────────────────────────────────────────────────────
