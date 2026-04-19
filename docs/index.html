@@ -110,6 +110,53 @@ a{color:var(--accent);text-decoration:none}
 .chart-legend span{display:inline-flex;align-items:center;gap:4px}
 .chart-legend .sw{width:10px;height:2px;display:inline-block}
 
+/* 수급 반전 배지 */
+.supply-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.sb{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:10px;font-size:10px;
+  font-weight:600;line-height:1.3;letter-spacing:-0.2px;border:1px solid transparent}
+.sb .arrow{font-size:9px;opacity:0.9}
+.sb.bull{background:rgba(239,68,68,.14);color:#fca5a5;border-color:rgba(239,68,68,.35)}
+.sb.bear{background:rgba(59,130,246,.14);color:#93c5fd;border-color:rgba(59,130,246,.35)}
+.sb.combined{box-shadow:0 0 0 1px rgba(255,255,255,.08) inset;font-weight:700}
+.sb.combined.bull{background:rgba(239,68,68,.22);color:#fecaca;border-color:rgba(239,68,68,.55)}
+.sb.combined.bear{background:rgba(59,130,246,.22);color:#bfdbfe;border-color:rgba(59,130,246,.55)}
+
+/* 수급 섹션 (펼침 영역) */
+.supply-section{margin-top:10px;background:var(--bg-elev);border-radius:6px;padding:8px}
+.supply-section .title{font-size:11px;color:var(--text-dim);font-weight:600;margin-bottom:6px;
+  display:flex;justify-content:space-between;align-items:center;gap:8px}
+.supply-section .title .sub{font-size:10px;color:var(--text-muted);font-weight:normal}
+.supply-section canvas{width:100%;height:110px;display:block}
+.supply-section .legend{display:flex;gap:10px;font-size:10px;color:var(--text-muted);margin-top:4px;flex-wrap:wrap}
+.supply-section .legend span{display:inline-flex;align-items:center;gap:4px}
+.supply-section .legend .sw{width:10px;height:2px;display:inline-block}
+
+.supply-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 8px;margin-top:6px;font-size:10px}
+.supply-summary .cell{display:flex;flex-direction:column;gap:2px;background:var(--bg-card);
+  padding:5px 7px;border-radius:4px;border:1px solid var(--border)}
+.supply-summary .cell .k{color:var(--text-muted);font-size:9px}
+.supply-summary .cell .v{color:var(--text-dim);font-weight:600;font-size:11px}
+.supply-summary .cell .sub{color:var(--text-muted);font-size:9px;margin-top:1px}
+
+/* 공매도 섹션 */
+.short-section{margin-top:8px;background:var(--bg-elev);border-radius:6px;padding:8px}
+.short-section .title{font-size:11px;color:var(--text-dim);font-weight:600;margin-bottom:6px;
+  display:flex;justify-content:space-between;align-items:center;gap:8px}
+.short-section .title .sub{font-size:10px;color:var(--text-muted);font-weight:normal}
+.short-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:11px}
+.short-row .cell{background:var(--bg-card);padding:6px 8px;border-radius:4px;border:1px solid var(--border)}
+.short-row .cell .k{color:var(--text-muted);font-size:9px;display:block}
+.short-row .cell .v{color:var(--text-dim);font-weight:600;font-size:12px}
+.short-row .cell .sub{color:var(--text-muted);font-size:9px;margin-top:1px}
+.short-row .cell.warn{border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.06)}
+.short-row .cell.danger{border-color:rgba(220,38,38,.4);background:rgba(220,38,38,.06)}
+.short-section canvas{width:100%;height:60px;display:block;margin-top:6px}
+
+/* 프로그램 매매 placeholder */
+.program-section{margin-top:8px;background:var(--bg-elev);border-radius:6px;padding:8px;
+  font-size:10px;color:var(--text-muted);line-height:1.5}
+.program-section .title{font-size:11px;color:var(--text-dim);font-weight:600;margin-bottom:4px}
+
 /* 섹션 구분 */
 .section-title{font-size:13px;font-weight:600;color:var(--text-dim);
   margin:22px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--border);
@@ -266,6 +313,84 @@ function consecutiveSign(arr, sign){
     else break;
   }
   return n;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 수급 반전 시그널 — simplystock 스타일 "음전↔양전" 전환 감지
+// ═══════════════════════════════════════════════════════════════
+// 정의:
+//   bull reversal = 이전 5D 누적 매도(<0) → 최근 5D 누적 매수(>0) & 최근 2일 연속 순매수
+//   bear reversal = 이전 5D 누적 매수(>0) → 최근 5D 누적 매도(<0) & 최근 2일 연속 순매도
+//   combined = 외국인·기관 동시 동일 방향 반전 (강한 신호)
+// 기준은 simplystock 미공개. 여기서는 기술적으로 타당한 디폴트를 사용.
+function computeSupplySignals(inv){
+  if(!inv || inv.length < 7) return null;
+
+  const fg = inv.map(x => x?.foreign_net ?? 0);
+  const ins = inv.map(x => x?.institution_net ?? 0);
+  const ind = inv.map(x => x?.individual_net ?? 0);
+
+  const cum = arr => arr.reduce((a,b) => a + (b||0), 0);
+  const fg5 = cum(fg.slice(-5));
+  const ins5 = cum(ins.slice(-5));
+  const ind5 = cum(ind.slice(-5));
+  const fg5prev = cum(fg.slice(-10, -5));
+  const ins5prev = cum(ins.slice(-10, -5));
+
+  const streakPos = consecutiveSign(fg, +1);
+  const streakNeg = consecutiveSign(fg, -1);
+  const insStreakPos = consecutiveSign(ins, +1);
+  const insStreakNeg = consecutiveSign(ins, -1);
+
+  const fgRecent2Pos = fg.slice(-2).every(v => (v||0) > 0);
+  const fgRecent2Neg = fg.slice(-2).every(v => (v||0) < 0);
+  const insRecent2Pos = ins.slice(-2).every(v => (v||0) > 0);
+  const insRecent2Neg = ins.slice(-2).every(v => (v||0) < 0);
+
+  const out = {
+    foreign: {cum5d: fg5, cum5d_prev: fg5prev, streak_pos: streakPos, streak_neg: streakNeg, reversal: null},
+    institution: {cum5d: ins5, cum5d_prev: ins5prev, streak_pos: insStreakPos, streak_neg: insStreakNeg, reversal: null},
+    individual: {cum5d: ind5},
+    combined: null,
+  };
+
+  // 외국인 반전
+  if(fg5 > 0 && fg5prev < 0 && fgRecent2Pos) out.foreign.reversal = 'bull';
+  else if(fg5 < 0 && fg5prev > 0 && fgRecent2Neg) out.foreign.reversal = 'bear';
+
+  // 기관 반전
+  if(ins5 > 0 && ins5prev < 0 && insRecent2Pos) out.institution.reversal = 'bull';
+  else if(ins5 < 0 && ins5prev > 0 && insRecent2Neg) out.institution.reversal = 'bear';
+
+  // 동시 반전
+  if(out.foreign.reversal && out.foreign.reversal === out.institution.reversal){
+    out.combined = out.foreign.reversal;
+  }
+
+  return out;
+}
+
+// 공매도 추이 요약
+function computeShortSummary(sb){
+  if(!sb || sb.length < 2) return null;
+  const rows = sb.filter(x => x && !x._error && x.short_balance_shares !== undefined);
+  if(rows.length < 2) return null;
+  const latest = rows[rows.length-1];
+  const prev5 = rows[Math.max(0, rows.length-6)];  // 5 거래일 전
+  const change5d = prev5.short_balance_shares
+    ? (latest.short_balance_shares - prev5.short_balance_shares) / prev5.short_balance_shares
+    : null;
+  const pctChange5d = (latest.short_balance_pct !== null && prev5.short_balance_pct !== null)
+    ? latest.short_balance_pct - prev5.short_balance_pct
+    : null;
+  return {
+    latest_shares: latest.short_balance_shares,
+    latest_pct: latest.short_balance_pct,
+    as_of: latest.date,
+    change5d_shares_pct: change5d,     // 잔고 수량 5일 변화율
+    change5d_ratio_bp: pctChange5d,    // 비율 절대값 변화 (퍼센트 포인트)
+    series: rows,                       // 차트용
+  };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -619,14 +744,40 @@ function render(){
   // 탭 펼침 바인딩
   for(const el of box.querySelectorAll('.card')){
     el.onclick = (ev) => {
-      if(ev.target.closest('.chart-wrap')) return;
+      // 차트 영역 탭은 펼침 토글에서 제외 (스와이프/확대 향후 대응용)
+      if(ev.target.closest('.chart-wrap') || ev.target.closest('.supply-section') || ev.target.closest('.short-section')) return;
       el.classList.toggle('expanded');
-      const canvas = el.querySelector('canvas');
-      if(canvas && el.classList.contains('expanded') && !canvas.dataset.drawn){
-        drawMiniChart(canvas, el.dataset.ticker, p => JSON.parse(el.dataset.pos));
-        canvas.dataset.drawn = '1';
+      if(el.classList.contains('expanded')){
+        drawCardCanvases(el);
       }
     };
+  }
+}
+
+// 카드 내 모든 캔버스를 최초 펼칠 때 그리기 (DPR 재계산 필요 시 재실행)
+function drawCardCanvases(cardEl){
+  const ticker = cardEl.dataset.ticker;
+  const d = state.data[ticker];
+  if(!d) return;
+
+  // 가격 차트
+  const priceCv = cardEl.querySelector('canvas.price-canvas');
+  if(priceCv && !priceCv.dataset.drawn){
+    drawMiniChart(priceCv, ticker, () => JSON.parse(cardEl.dataset.pos));
+    priceCv.dataset.drawn = '1';
+  }
+  // 수급 누적 차트
+  const supplyCv = cardEl.querySelector('canvas.supply-canvas');
+  if(supplyCv && !supplyCv.dataset.drawn){
+    drawSupplyChart(supplyCv, d.investor_trading_30d);
+    supplyCv.dataset.drawn = '1';
+  }
+  // 공매도 잔고 미니 차트
+  const shortCv = cardEl.querySelector('canvas.short-canvas');
+  if(shortCv && !shortCv.dataset.drawn){
+    const sum = computeShortSummary(d.short_balance_30d);
+    if(sum) drawShortChart(shortCv, sum.series);
+    shortCv.dataset.drawn = '1';
   }
 }
 
@@ -655,9 +806,38 @@ function renderCard(p, sig){
   const stopBuf = (cur && p.stop_price_krw)
     ? (cur - p.stop_price_krw) / cur : null;
 
+  // 수급 반전 시그널
+  const supplySig = computeSupplySignals(d?.investor_trading_30d);
+  const shortSum = computeShortSummary(d?.short_balance_30d);
+
   const sigHTML = sig?.label === 'nodata'
     ? `<div class="sig nodata">데이터없음</div>`
     : `<div class="sig ${sig.label}">${labelText(sig.label)}<span class="score">${sig.score>=0?'+':''}${sig.score}</span></div>`;
+
+  // 반전 배지
+  const badges = [];
+  if(supplySig){
+    if(supplySig.combined){
+      const dir = supplySig.combined;
+      badges.push(`<span class="sb combined ${dir}"><span class="arrow">${dir==='bull'?'▲':'▼'}</span>외국+기관 동시 ${dir==='bull'?'순매수 반전':'순매도 반전'}</span>`);
+    } else {
+      if(supplySig.foreign.reversal){
+        const dir = supplySig.foreign.reversal;
+        badges.push(`<span class="sb ${dir}"><span class="arrow">${dir==='bull'?'▲':'▼'}</span>외국인 ${dir==='bull'?'매수 반전':'매도 반전'}</span>`);
+      }
+      if(supplySig.institution.reversal){
+        const dir = supplySig.institution.reversal;
+        badges.push(`<span class="sb ${dir}"><span class="arrow">${dir==='bull'?'▲':'▼'}</span>기관 ${dir==='bull'?'매수 반전':'매도 반전'}</span>`);
+      }
+    }
+  }
+  // 공매도 급증 배지 (잔고 5D +20% 이상)
+  if(shortSum && shortSum.change5d_shares_pct !== null && shortSum.change5d_shares_pct >= 0.20){
+    badges.push(`<span class="sb bear"><span class="arrow">▲</span>공매도잔고 +${(shortSum.change5d_shares_pct*100).toFixed(0)}% (5D)</span>`);
+  } else if(shortSum && shortSum.change5d_shares_pct !== null && shortSum.change5d_shares_pct <= -0.15){
+    badges.push(`<span class="sb bull"><span class="arrow">▼</span>공매도잔고 ${(shortSum.change5d_shares_pct*100).toFixed(0)}% (5D)</span>`);
+  }
+  const badgesHTML = badges.length ? `<div class="supply-badges">${badges.join('')}</div>` : '';
 
   const metricsHTML = `
     <div class="metrics">
@@ -691,6 +871,84 @@ function renderCard(p, sig){
 
   const noteHTML = p.short_target_note ? `<div class="banner warn" style="margin:6px 0;padding:6px 10px;font-size:10px">${p.short_target_note}</div>` : '';
 
+  // 수급 섹션 HTML (펼침 내부)
+  let supplyHTML = '';
+  if(supplySig){
+    const fmtNet = v => {
+      if(v === null || v === undefined || isNaN(v)) return '—';
+      const 억 = v / 1e8;
+      if(Math.abs(억) >= 10000) return (억/10000).toFixed(1) + '조';
+      return 억.toFixed(0).toLocaleString() + '억';
+    };
+    const netCls = v => v === null || isNaN(v) ? '' : (v >= 0 ? 'gain' : 'loss');
+    const streakTxt = (pos, neg) => pos > 0 ? `+${pos}D` : (neg > 0 ? `−${neg}D` : '0');
+    supplyHTML = `
+      <div class="supply-section">
+        <div class="title"><span>5D 수급 요약</span><span class="sub">음수=순매도 / 양수=순매수</span></div>
+        <div class="supply-summary">
+          <div class="cell">
+            <span class="k">외국인 5D</span>
+            <span class="v ${netCls(supplySig.foreign.cum5d)}">${fmtNet(supplySig.foreign.cum5d)}</span>
+            <span class="sub">연속 ${streakTxt(supplySig.foreign.streak_pos, supplySig.foreign.streak_neg)} · 직전5D ${fmtNet(supplySig.foreign.cum5d_prev)}</span>
+          </div>
+          <div class="cell">
+            <span class="k">기관 5D</span>
+            <span class="v ${netCls(supplySig.institution.cum5d)}">${fmtNet(supplySig.institution.cum5d)}</span>
+            <span class="sub">연속 ${streakTxt(supplySig.institution.streak_pos, supplySig.institution.streak_neg)} · 직전5D ${fmtNet(supplySig.institution.cum5d_prev)}</span>
+          </div>
+          <div class="cell">
+            <span class="k">개인 5D</span>
+            <span class="v ${netCls(supplySig.individual.cum5d)}">${fmtNet(supplySig.individual.cum5d)}</span>
+            <span class="sub">외+기관의 반대편</span>
+          </div>
+        </div>
+        <canvas class="supply-canvas"></canvas>
+        <div class="legend">
+          <span><span class="sw" style="background:#10b981"></span>외국인 누적</span>
+          <span><span class="sw" style="background:#f97316"></span>기관 누적</span>
+          <span><span class="sw" style="background:#a78bfa"></span>개인 누적</span>
+          <span style="color:var(--text-muted);opacity:.6">· 최근 30D (거래대금 기준)</span>
+        </div>
+      </div>
+    `;
+  }
+
+  // 공매도 섹션 HTML
+  let shortHTML = '';
+  if(shortSum){
+    const pct = shortSum.latest_pct;
+    const pctCls = pct === null ? '' : (pct >= 5 ? 'danger' : (pct >= 2 ? 'warn' : ''));
+    const ch5d = shortSum.change5d_shares_pct;
+    const ch5dCls = ch5d === null ? '' : (ch5d >= 0.20 ? 'danger' : (ch5d >= 0.10 ? 'warn' : ''));
+    shortHTML = `
+      <div class="short-section">
+        <div class="title"><span>공매도 잔고</span><span class="sub">T+3 지연 · ${shortSum.as_of}</span></div>
+        <div class="short-row">
+          <div class="cell ${pctCls}">
+            <span class="k">상장 대비 비율</span>
+            <span class="v">${pct !== null ? pct.toFixed(2) + '%' : '—'}</span>
+            <span class="sub">${pct === null ? '' : (pct >= 5 ? '5%↑ 경계' : (pct >= 2 ? '2%↑ 주시' : '낮음'))}</span>
+          </div>
+          <div class="cell">
+            <span class="k">잔고 수량</span>
+            <span class="v">${fmt(shortSum.latest_shares)}주</span>
+          </div>
+          <div class="cell ${ch5dCls}">
+            <span class="k">5D 증감</span>
+            <span class="v ${ch5d !== null && ch5d >= 0 ? 'loss' : 'gain'}">${ch5d !== null ? (ch5d >= 0 ? '+' : '') + (ch5d*100).toFixed(1) + '%' : '—'}</span>
+            <span class="sub">${ch5d !== null && ch5d >= 0.20 ? '급증 주의' : ''}</span>
+          </div>
+        </div>
+        <canvas class="short-canvas"></canvas>
+      </div>
+    `;
+  }
+
+  // 프로그램 매매 placeholder (데이터 필드 추가되면 활성화)
+  const programHTML = (d?.program_trading_30d && d.program_trading_30d.length > 0)
+    ? renderProgramSection(d.program_trading_30d)
+    : '';
+
   return `
   <div class="card" data-ticker="${p.ticker}" data-pos='${JSON.stringify(p).replace(/'/g,"&#39;")}'>
     <div class="row1">
@@ -700,6 +958,7 @@ function renderCard(p, sig){
           <span class="price">${cur?fmt(cur):'—'}</span>
           ${changePct!==null?`<span class="change ${cls(changePct)}">${fmtPct(changePct,2)}</span>`:''}
         </div>
+        ${badgesHTML}
       </div>
       ${sigHTML}
     </div>
@@ -708,7 +967,7 @@ function renderCard(p, sig){
     <div class="expand">
       ${p.thesis ? `<div class="thesis">${p.thesis}</div>` : ''}
       <div class="breakdown">${bdHTML || '<div class="bd"><span>—</span><span>0</span></div>'}</div>
-      <div class="chart-wrap"><canvas></canvas>
+      <div class="chart-wrap"><canvas class="price-canvas"></canvas>
         <div class="chart-legend">
           <span><span class="sw" style="background:var(--text)"></span>가격</span>
           ${p.avg_price_krw?`<span><span class="sw" style="background:var(--text-muted);border-top:1px dashed"></span>평단</span>`:''}
@@ -717,8 +976,34 @@ function renderCard(p, sig){
           ${p.stop_price_krw?`<span><span class="sw" style="background:var(--sig-sell)"></span>손절</span>`:''}
         </div>
       </div>
+      ${supplyHTML}
+      ${shortHTML}
+      ${programHTML}
     </div>
   </div>`;
+}
+
+// 프로그램 매매 섹션 (Feature D — 데이터 수집 구현 후 활성화)
+function renderProgramSection(pt){
+  if(!pt || !pt.length) return '';
+  const latest = pt[pt.length-1] || {};
+  const arb5 = pt.slice(-5).reduce((a,b) => a + (b.arbitrage_net || 0), 0);
+  const nonArb5 = pt.slice(-5).reduce((a,b) => a + (b.non_arbitrage_net || 0), 0);
+  const fmtNet = v => {
+    if(v === null || v === undefined || isNaN(v)) return '—';
+    const 억 = v / 1e8;
+    return (억 >= 0 ? '+' : '') + 억.toFixed(0) + '억';
+  };
+  return `
+    <div class="program-section">
+      <div class="title">프로그램 매매 (5D 누적)</div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:4px;font-size:11px">
+        <div><span style="color:var(--text-muted)">차익: </span><b>${fmtNet(arb5)}</b></div>
+        <div><span style="color:var(--text-muted)">비차익: </span><b>${fmtNet(nonArb5)}</b></div>
+      </div>
+      <div style="margin-top:4px;opacity:.7">※ 차익=지수선물과의 차익거래 / 비차익=지수와 무관한 바스켓 주문. 비차익이 일관되게 강하면 실제 방향성 있는 기관 자금.</div>
+    </div>
+  `;
 }
 
 function drawMiniChart(canvas, ticker, getPos){
@@ -768,6 +1053,106 @@ function drawMiniChart(canvas, ticker, getPos){
     if(i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   });
   ctx.stroke();
+}
+
+// ───────────────────────────────────────────────
+// 30일 수급 누적 흐름 (외국인/기관/개인)
+// ───────────────────────────────────────────────
+function drawSupplyChart(canvas, inv){
+  if(!inv || inv.length < 2) return;
+  const rows = inv.slice(-30);
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  if(W === 0 || H === 0) return;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  // 누적 시리즈
+  let fAcc = 0, iAcc = 0, ivAcc = 0;
+  const fgCum = [], insCum = [], indCum = [];
+  for(const r of rows){
+    fAcc += (r.foreign_net || 0);
+    iAcc += (r.institution_net || 0);
+    ivAcc += (r.individual_net || 0);
+    fgCum.push(fAcc); insCum.push(iAcc); indCum.push(ivAcc);
+  }
+  const allVals = [...fgCum, ...insCum, ...indCum, 0];
+  const mn = Math.min(...allVals), mx = Math.max(...allVals);
+  const range = (mx - mn) || 1;
+  const pad = range * 0.08;
+  const minY = mn - pad, maxY = mx + pad;
+  const py = v => H - ((v - minY) / (maxY - minY)) * H;
+  const px = i => rows.length <= 1 ? W/2 : (i / (rows.length - 1)) * W;
+
+  // 배경 0 기준선
+  ctx.strokeStyle = 'rgba(154,167,179,.35)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2,3]);
+  ctx.beginPath();
+  ctx.moveTo(0, py(0));
+  ctx.lineTo(W, py(0));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const drawLine = (series, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    series.forEach((v, i) => {
+      const x = px(i), y = py(v);
+      if(i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  };
+  drawLine(fgCum, '#10b981');      // 외국인 = 녹색
+  drawLine(insCum, '#f97316');     // 기관 = 주황
+  drawLine(indCum, '#a78bfa');     // 개인 = 보라
+
+  // 최근 점 강조
+  ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(px(fgCum.length-1), py(fgCum.at(-1)), 2.5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(px(insCum.length-1), py(insCum.at(-1)), 2.5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#a78bfa'; ctx.beginPath(); ctx.arc(px(indCum.length-1), py(indCum.at(-1)), 2.5, 0, Math.PI*2); ctx.fill();
+}
+
+// ───────────────────────────────────────────────
+// 공매도 잔고 추이 미니 차트
+// ───────────────────────────────────────────────
+function drawShortChart(canvas, series){
+  if(!series || series.length < 2) return;
+  const rows = series.slice(-30);
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  if(W === 0 || H === 0) return;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const shares = rows.map(r => r.short_balance_shares || 0);
+  const pcts = rows.map(r => r.short_balance_pct !== null ? r.short_balance_pct : null);
+  const mn = Math.min(...shares), mx = Math.max(...shares);
+  const range = (mx - mn) || 1;
+  const pad = range * 0.1;
+  const minY = mn - pad, maxY = mx + pad;
+  const py = v => H - ((v - minY) / (maxY - minY)) * H;
+  const px = i => rows.length <= 1 ? W/2 : (i / (rows.length - 1)) * W;
+
+  // 잔고 수량 선 (빨강 톤)
+  ctx.strokeStyle = 'rgba(220,38,38,.85)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  shares.forEach((v, i) => {
+    const x = px(i), y = py(v);
+    if(i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // 면적 fill
+  ctx.fillStyle = 'rgba(220,38,38,.08)';
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
 }
 
 // ═══════════════════════════════════════════════════════════════

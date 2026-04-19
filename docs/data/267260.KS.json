@@ -1,7 +1,7 @@
 {
   "meta": {
     "ticker": "267260.KS",
-    "generated_at": "2026-04-19T16:23:18.901887+00:00",
+    "generated_at": "2026-04-19T16:51:53.221113+00:00",
     "generator": "stock-data-prep v0.2",
     "context_note": "",
     "horizon": "",
@@ -19,7 +19,7 @@
     "day_low": 1071000.0,
     "volume": 132742,
     "as_of": "2026-04-17",
-    "fetched_at": "2026-04-19T16:23:23.585995+00:00"
+    "fetched_at": "2026-04-19T16:51:58.016712+00:00"
   },
   "ohlcv_6m": [
     {
@@ -1056,10 +1056,359 @@
     }
   ],
   "fundamentals": {
-    "_error": "no KRX fundamental data"
+    "per": 78.01,
+    "pbr": 26.049999237060547,
+    "eps": 13935.0,
+    "bps": 41725.0,
+    "dividend_yield_pct": 0.49000000953674316,
+    "dps": 5350.0,
+    "market_cap_krw": 39183235745000,
+    "as_of": "2026-04-17",
+    "_note": "pykrx 기반. KRX 공개 지표(PER/PBR/EPS/BPS/DIV/DPS)만 포함."
   },
-  "investor_trading_30d": [],
-  "short_balance_30d": [],
+  "investor_trading_30d": [
+    {
+      "date": "2026-03-16",
+      "foreign_net": -20094736000,
+      "institution_net": 724283500,
+      "individual_net": 19813305500
+    },
+    {
+      "date": "2026-03-17",
+      "foreign_net": 13438502000,
+      "institution_net": 316405000,
+      "individual_net": -13824359000
+    },
+    {
+      "date": "2026-03-18",
+      "foreign_net": 787912500,
+      "institution_net": 18251881500,
+      "individual_net": -18755301000
+    },
+    {
+      "date": "2026-03-19",
+      "foreign_net": -241067000,
+      "institution_net": -1986469500,
+      "individual_net": 2101379500
+    },
+    {
+      "date": "2026-03-20",
+      "foreign_net": -18487267000,
+      "institution_net": 1512618000,
+      "individual_net": 16815462500
+    },
+    {
+      "date": "2026-03-23",
+      "foreign_net": -4087184000,
+      "institution_net": -13750542500,
+      "individual_net": 17557904500
+    },
+    {
+      "date": "2026-03-24",
+      "foreign_net": -17468602000,
+      "institution_net": 21122724000,
+      "individual_net": -3567388000
+    },
+    {
+      "date": "2026-03-25",
+      "foreign_net": 49151070000,
+      "institution_net": 20500224500,
+      "individual_net": -68097135500
+    },
+    {
+      "date": "2026-03-26",
+      "foreign_net": -1913060500,
+      "institution_net": 1821487500,
+      "individual_net": 658387000
+    },
+    {
+      "date": "2026-03-27",
+      "foreign_net": -65805983500,
+      "institution_net": 4900337000,
+      "individual_net": 60142304500
+    },
+    {
+      "date": "2026-03-30",
+      "foreign_net": -12157408500,
+      "institution_net": 4210431500,
+      "individual_net": 8342715000
+    },
+    {
+      "date": "2026-03-31",
+      "foreign_net": -16225848500,
+      "institution_net": 7450262000,
+      "individual_net": 8561450500
+    },
+    {
+      "date": "2026-04-01",
+      "foreign_net": 15297634500,
+      "institution_net": 9874445500,
+      "individual_net": -24854159500
+    },
+    {
+      "date": "2026-04-02",
+      "foreign_net": 25188015500,
+      "institution_net": -9416338000,
+      "individual_net": -15473333500
+    },
+    {
+      "date": "2026-04-03",
+      "foreign_net": -19563063500,
+      "institution_net": 6383491000,
+      "individual_net": 13345637500
+    },
+    {
+      "date": "2026-04-06",
+      "foreign_net": -980706500,
+      "institution_net": -646869000,
+      "individual_net": 1335468500
+    },
+    {
+      "date": "2026-04-07",
+      "foreign_net": -1604528500,
+      "institution_net": -2703688000,
+      "individual_net": 4462865500
+    },
+    {
+      "date": "2026-04-08",
+      "foreign_net": 22500834500,
+      "institution_net": 24748374500,
+      "individual_net": -46652763500
+    },
+    {
+      "date": "2026-04-09",
+      "foreign_net": 37263548000,
+      "institution_net": -14054086500,
+      "individual_net": -23163995500
+    },
+    {
+      "date": "2026-04-10",
+      "foreign_net": 15210015000,
+      "institution_net": -421835000,
+      "individual_net": -14317239000
+    },
+    {
+      "date": "2026-04-13",
+      "foreign_net": 18736581000,
+      "institution_net": -14956276000,
+      "individual_net": -2378816000
+    },
+    {
+      "date": "2026-04-14",
+      "foreign_net": 43489299000,
+      "institution_net": 5102733500,
+      "individual_net": -48241191000
+    },
+    {
+      "date": "2026-04-15",
+      "foreign_net": -25568659500,
+      "institution_net": 12869005500,
+      "individual_net": 11967768000
+    },
+    {
+      "date": "2026-04-16",
+      "foreign_net": 27924876000,
+      "institution_net": 7551544000,
+      "individual_net": -33605724500
+    },
+    {
+      "date": "2026-04-17",
+      "foreign_net": 19529765000,
+      "institution_net": -3540468000,
+      "individual_net": -15778681500
+    }
+  ],
+  "short_balance_30d": [
+    {
+      "date": "2026-03-10",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20000000298023224
+    },
+    {
+      "date": "2026-03-11",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20999999344348907
+    },
+    {
+      "date": "2026-03-12",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.2199999988079071
+    },
+    {
+      "date": "2026-03-13",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.23000000417232513
+    },
+    {
+      "date": "2026-03-16",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.23000000417232513
+    },
+    {
+      "date": "2026-03-17",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.2199999988079071
+    },
+    {
+      "date": "2026-03-18",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20999999344348907
+    },
+    {
+      "date": "2026-03-19",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.2199999988079071
+    },
+    {
+      "date": "2026-03-20",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.2199999988079071
+    },
+    {
+      "date": "2026-03-23",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.23000000417232513
+    },
+    {
+      "date": "2026-03-24",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.2199999988079071
+    },
+    {
+      "date": "2026-03-25",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20000000298023224
+    },
+    {
+      "date": "2026-03-26",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20000000298023224
+    },
+    {
+      "date": "2026-03-27",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20999999344348907
+    },
+    {
+      "date": "2026-03-30",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20000000298023224
+    },
+    {
+      "date": "2026-03-31",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20000000298023224
+    },
+    {
+      "date": "2026-04-01",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20000000298023224
+    },
+    {
+      "date": "2026-04-02",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20000000298023224
+    },
+    {
+      "date": "2026-04-03",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20000000298023224
+    },
+    {
+      "date": "2026-04-06",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20000000298023224
+    },
+    {
+      "date": "2026-04-07",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.20000000298023224
+    },
+    {
+      "date": "2026-04-08",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.18000000715255737
+    },
+    {
+      "date": "2026-04-09",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.23999999463558197
+    },
+    {
+      "date": "2026-04-10",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.25
+    },
+    {
+      "date": "2026-04-13",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.25999999046325684
+    },
+    {
+      "date": "2026-04-14",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.2800000011920929
+    },
+    {
+      "date": "2026-04-15",
+      "short_balance_shares": 0,
+      "short_balance_value": 0,
+      "listed_shares": 36047135,
+      "short_balance_pct": 0.3400000035762787
+    }
+  ],
   "news_14d": {
     "_not_supported_for_kr": "Finnhub 무료 tier는 KR 뉴스 미지원. OpenDART 연동은 Phase 2."
   },
@@ -4350,7 +4699,7 @@
       "last": 17.479999542236328,
       "previous_close": 17.940000534057617,
       "change_pct": -2.564108016318145,
-      "fetched_at": "2026-04-19T16:23:31.677819+00:00"
+      "fetched_at": "2026-04-19T16:52:05.155467+00:00"
     }
   },
   "earnings_history": [],
