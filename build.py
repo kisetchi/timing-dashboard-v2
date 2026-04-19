@@ -115,6 +115,28 @@ def bollinger(values, period=20, k=2):
     return upper, mid, lower
 
 
+def detect_cross(short_ma, long_ma, window=20):
+    """
+    최근 window 일 이내에 short_ma 가 long_ma 를 상향 돌파(golden)/하향 돌파(dead)했는지.
+    반환: (cross_type, bars_ago) 또는 (None, None).
+    cross_type: 'golden' | 'dead' | None
+    bars_ago: 0 = 오늘, 1 = 어제, ...
+    """
+    n = len(short_ma)
+    if n < 2:
+        return None, None
+    for i in range(n - 1, max(n - window - 1, 0), -1):
+        prev_s, curr_s = short_ma[i - 1], short_ma[i]
+        prev_l, curr_l = long_ma[i - 1], long_ma[i]
+        if None in (prev_s, curr_s, prev_l, curr_l):
+            continue
+        if prev_s <= prev_l and curr_s > curr_l:
+            return "golden", (n - 1) - i
+        if prev_s >= prev_l and curr_s < curr_l:
+            return "dead", (n - 1) - i
+    return None, None
+
+
 def atr_pct(ohlcv, period=20):
     """
     최근 `period` 일의 ATR 을 현재가 대비 % 로 반환.
@@ -185,11 +207,19 @@ def compute_short_target(current_price, long_target, ohlcv, avg_price):
 # 스크리너 엔진 — 월가 시니어 PM 스타일 복합 스코어링
 # ────────────────────────────────────────────────────────────────
 
-def compute_screener_score(ohlcv):
+def compute_screener_score(ohlcv, investor_5d=None):
     """
     ohlcv: list of dicts {date, open, high, low, close, volume}. 최소 200영업일 필요.
-    반환: dict {score, breakdown: [(label, score), ...], summary}
+    investor_5d: 최근 5일 투자주체별 순매수 [{date, foreign_net, institution_net, ...}] 또는 None.
+                 None이면 수급 가중치 미적용 (Phase 1). Phase 2에서 재호출 시 주입.
+    반환: dict {score, breakdown: [(label, score, detail), ...], summary}
     200일 미만이면 None.
+
+    설계 원칙 (v2 개정):
+    - 단일 강한 신호(Stage 2)에 의존하지 않고, 여러 독립 경로로 score 가 쌓이게 설계.
+    - MA 교차(5↗20, 20↗60)·수급·BB 반등을 개별 경로로 분리 → 추세 전환 초기도 포착.
+    - 52주 고점 페널티는 Stage 2 추세팔로잉 철학(Minervini/Weinstein: 신고가=호재)과 충돌하므로
+      Stage 2 동반 충족 시 상쇄, 그 외엔 -0.5 로 완화.
     """
     if len(ohlcv) < 200:
         return None
@@ -197,6 +227,7 @@ def compute_screener_score(ohlcv):
     closes = [x["close"] for x in ohlcv]
     volumes = [x["volume"] for x in ohlcv]
 
+    ma5 = sma(closes, 5)
     ma20 = sma(closes, 20)
     ma50 = sma(closes, 50)
     ma60 = sma(closes, 60)
@@ -235,32 +266,67 @@ def compute_screener_score(ohlcv):
     score = 0.0
     breakdown = []
 
-    # 1) Stage 2 (Stan Weinstein) — 가격 > MA200 & MA200 30일 기울기 > 0
-    if ma200_now and current > ma200_now and ma200_slope and ma200_slope > 0:
+    is_stage2 = bool(ma200_now and current > ma200_now and ma200_slope and ma200_slope > 0)
+
+    # ── [경로 A] 추세 단계 ──────────────────────────────────────────
+    # 1) Stage 2 (Stan Weinstein): 가격 > MA200 & MA200 30일 기울기 > 0
+    if is_stage2:
         score += 2.0
         breakdown.append(["Stage 2 추세", 2.0, f"가격 {current:,.0f} > MA200 {ma200_now:,.0f}, MA200 30일 기울기 +{ma200_slope:.2f}%"])
     elif ma200_now and current < ma200_now:
         score -= 2.0
         breakdown.append(["Stage 4 회피 페널티", -2.0, f"가격 {current:,.0f} < MA200 {ma200_now:,.0f}"])
 
-    # 2) MA 정배열 (MA20 > MA60 > MA120)
+    # ── [경로 B] MA 정배열 & 교차 ───────────────────────────────────
+    # 2) 장기 정배열 (MA20 > MA60 > MA120)
     if ma20[-1] and ma60[-1] and ma120[-1] and ma20[-1] > ma60[-1] > ma120[-1]:
         score += 1.5
-        breakdown.append(["MA 정배열 (20>60>120)", 1.5, ""])
+        breakdown.append(["MA 정배열 (20>60>120)", 1.5, f"MA20 {ma20[-1]:,.0f} > MA60 {ma60[-1]:,.0f} > MA120 {ma120[-1]:,.0f}"])
 
-    # 3) Pullback-in-uptrend
-    # MA50 > MA200, MA20 < 현재가 < MA50, RSI 40~55
+    # 2b) 단기 골든크로스 (MA5 > MA20, 최근 5거래일 이내 교차) — "추세 전환 초입"
+    gc_short, ago_s = detect_cross(ma5, ma20, window=5)
+    if gc_short == "golden":
+        score += 1.5
+        breakdown.append(["단기 골든크로스 (5↗20)", 1.5, f"{ago_s}일 전 교차 · MA5 {ma5[-1]:,.0f} > MA20 {ma20[-1]:,.0f}"])
+    elif gc_short == "dead":
+        score -= 0.5
+        breakdown.append(["단기 데드크로스 (5↘20)", -0.5, f"{ago_s}일 전 교차"])
+
+    # 2c) 중기 골든크로스 (MA20 > MA60, 최근 20거래일 이내)
+    gc_mid, ago_m = detect_cross(ma20, ma60, window=20)
+    if gc_mid == "golden":
+        score += 1.5
+        breakdown.append(["중기 골든크로스 (20↗60)", 1.5, f"{ago_m}일 전 교차 · MA20 {ma20[-1]:,.0f} > MA60 {ma60[-1]:,.0f}"])
+    elif gc_mid == "dead":
+        score -= 0.5
+        breakdown.append(["중기 데드크로스 (20↘60)", -0.5, f"{ago_m}일 전 교차"])
+
+    # ── [경로 C] 조정 후 재진입 ─────────────────────────────────────
+    # 3) Pullback-in-uptrend: MA50 > MA200, MA20 < 현재 < MA50, RSI 40~55
     if (ma50[-1] and ma200_now and ma50[-1] > ma200_now
             and ma20[-1] and ma20[-1] < current < ma50[-1]
             and 40 <= r <= 55):
         score += 1.5
         breakdown.append(["Pullback-in-uptrend", 1.5, f"MA20<현재<MA50, RSI {r:.1f}"])
 
+    # ── [경로 D] 변동성 수축 & 반등 ─────────────────────────────────
     # 4) BB Squeeze
     if bb_width_now is not None and bb_width_avg and bb_width_now < bb_width_avg * 0.5:
         score += 1.0
         breakdown.append(["BB Squeeze", 1.0, f"BB폭 {bb_width_now*100:.2f}% vs 6M평균 {bb_width_avg*100:.2f}% (<50%)"])
 
+    # 4b) BB 하단 반등: 직전 3일 내 하단 터치(종가 기준) 후 현재 중심선 위로 회복
+    if bb_l[-1] is not None and bb_m[-1] is not None and current > bb_m[-1]:
+        touched = False
+        for j in range(-4, -1):
+            if bb_l[j] is not None and closes[j] <= bb_l[j] * 1.005:  # 하단 0.5% 이내 터치
+                touched = True
+                break
+        if touched:
+            score += 1.0
+            breakdown.append(["BB 하단 반등", 1.0, f"직전 3~4일 내 하단 터치 → 현재 중심선 {bb_m[-1]:,.0f} 위"])
+
+    # ── [경로 E] 모멘텀 ─────────────────────────────────────────────
     # 5) RSI 40~55 + 상승 전환
     if 40 <= r <= 55 and rsi14[-2] is not None and r > rsi14[-2]:
         score += 1.0
@@ -271,13 +337,49 @@ def compute_screener_score(ohlcv):
         score += 0.5
         breakdown.append(["거래량 급증 (≥1.5× 20D avg)", 0.5, f"{vol_today:,} vs {vol_20d_avg:,.0f}"])
 
-    # 페널티) 52주 고점 10% 내
+    # ── [경로 F] 수급 (Phase 2 에서만 채워짐) ───────────────────────
+    foreign_streak = 0
+    inst_streak = 0
+    if investor_5d:
+        # 최근 n일 연속 양수 계산 (직근부터)
+        rev = list(reversed(investor_5d))
+        for d in rev:
+            v = d.get("foreign_net")
+            if v is not None and v > 0:
+                foreign_streak += 1
+            else:
+                break
+        for d in rev:
+            v = d.get("institution_net")
+            if v is not None and v > 0:
+                inst_streak += 1
+            else:
+                break
+        # 외인 3일 연속 순매수
+        if foreign_streak >= 3:
+            score += 1.0
+            breakdown.append(["외인 3일 연속 순매수", 1.0, f"연속 {foreign_streak}일"])
+        # 기관 3일 연속 순매수
+        if inst_streak >= 3:
+            score += 1.0
+            breakdown.append(["기관 3일 연속 순매수", 1.0, f"연속 {inst_streak}일"])
+        # 외인+기관 동시 3일 연속 (보너스)
+        if foreign_streak >= 3 and inst_streak >= 3:
+            score += 0.5
+            breakdown.append(["외인·기관 동시 수급 보너스", 0.5, "쌍끌이 매수 구간"])
+
+    # ── 페널티 ──────────────────────────────────────────────────────
+    # 52주 고점 근접: Stage 2 충족 시 면제(신고가=추세확인), 그 외 -0.5 로 완화
     if current >= high_52w * 0.9:
-        score -= 1.5
-        breakdown.append(["52주 고점 근접 페널티", -1.5, f"현재 {current:,.0f} / 52W 고점 {high_52w:,.0f} = {current/high_52w*100:.1f}%"])
+        if is_stage2:
+            breakdown.append(["52주 고점 근접(Stage 2 동반 → 면제)", 0, f"현재 {current:,.0f} / 52W 고점 {high_52w:,.0f} = {current/high_52w*100:.1f}%"])
+        else:
+            score -= 0.5
+            breakdown.append(["52주 고점 근접 페널티", -0.5, f"현재 {current:,.0f} / 52W 고점 {high_52w:,.0f} = {current/high_52w*100:.1f}% (Stage 2 미충족이라 추격 위험)"])
 
     summary = {
         "current": current,
+        "ma5": ma5[-1],
         "ma20": ma20[-1],
         "ma50": ma50[-1],
         "ma60": ma60[-1],
@@ -290,6 +392,12 @@ def compute_screener_score(ohlcv):
         "high_52w": high_52w,
         "vol_today": vol_today,
         "vol_20d_avg": vol_20d_avg,
+        "short_cross": gc_short,
+        "short_cross_bars_ago": ago_s,
+        "mid_cross": gc_mid,
+        "mid_cross_bars_ago": ago_m,
+        "foreign_streak": foreign_streak,
+        "institution_streak": inst_streak,
     }
 
     return {
@@ -367,6 +475,35 @@ def fetch_ticker_data_lightweight(ticker):
         except Exception:
             continue
     return out
+
+
+def fetch_investor_5d_lightweight(ticker):
+    """Phase 2 전용. 최근 10일치 투자주체별 순매수 가져와서 5일로 자름."""
+    stock = _lazy_pykrx()
+    code = ticker.split(".")[0]
+    from datetime import timedelta
+    end = datetime.now()
+    start = end - timedelta(days=15)
+    try:
+        df = stock.get_market_trading_value_by_date(
+            start.strftime("%Y%m%d"), end.strftime("%Y%m%d"), code
+        )
+    except Exception:
+        return []
+    if df is None or df.empty:
+        return []
+    df = df.sort_index()
+    out = []
+    for idx, row in df.iterrows():
+        try:
+            out.append({
+                "date": idx.strftime("%Y-%m-%d"),
+                "foreign_net": int(row.get("외국인합계", 0)) if "외국인합계" in row else None,
+                "institution_net": int(row.get("기관합계", 0)) if "기관합계" in row else None,
+            })
+        except Exception:
+            continue
+    return out[-5:] if len(out) >= 5 else out
 
 
 def fetch_ticker_name(ticker):
@@ -550,11 +687,14 @@ def sync_watchlist():
 # Step 4. 스크리너 실행
 # ────────────────────────────────────────────────────────────────
 
-def run_screener(holdings_set, universe=None, top_n=8, min_score=5.0):
+def run_screener(holdings_set, universe=None, top_n=8, min_score=5.0, phase1_cutoff=3.0):
     """
-    KOSPI 200 + KOSDAQ 150 유니버스에서 기술적 스코어 상위 종목 추출.
+    2-phase 스크리너.
+    Phase 1 (전 유니버스): OHLCV 기반 순수 기술적 스코어. 임계치 phase1_cutoff 통과자만 Phase 2 진입.
+    Phase 2 (통과자만): 수급 데이터 추가 fetch → 가중치 반영 후 최종 정렬.
+
     - holdings_set 에 포함된 티커는 제외
-    - score >= min_score 만 노출 (기준 미달이면 빈 리스트)
+    - 최종 score >= min_score 만 노출
     - top_n 개 출력
     """
     if universe is None:
@@ -562,19 +702,37 @@ def run_screener(holdings_set, universe=None, top_n=8, min_score=5.0):
         universe = fetch_universe_kospi200_kosdaq150()
         print(f"   ✓ {len(universe)}종목 확보")
 
-    candidates = []
+    # ── Phase 1: 기술적 사전 스크린 ────────────────────────────────
+    print("▶ Phase 1: 순수 기술적 스크린...")
+    phase1_passes = []
     for i, t in enumerate(universe):
         if t in holdings_set:
             continue
-        if (i + 1) % 20 == 0 or i == len(universe) - 1:
-            print(f"   스캔 {i+1}/{len(universe)}: {t}")
+        if (i + 1) % 30 == 0 or i == len(universe) - 1:
+            print(f"   스캔 {i+1}/{len(universe)}")
         try:
             ohlcv = fetch_ticker_data_lightweight(t)
-        except Exception as e:
+        except Exception:
             continue
         if not ohlcv or len(ohlcv) < 200:
             continue
-        result = compute_screener_score(ohlcv)
+        result = compute_screener_score(ohlcv, investor_5d=None)
+        if not result:
+            continue
+        if result["score"] < phase1_cutoff:
+            continue
+        phase1_passes.append((t, ohlcv, result))
+    print(f"   ✓ Phase 1 통과 {len(phase1_passes)}종목 (score ≥ {phase1_cutoff})")
+
+    # ── Phase 2: 수급 재평가 ──────────────────────────────────────
+    print(f"▶ Phase 2: 수급 재평가 ({len(phase1_passes)}종목)...")
+    candidates = []
+    for idx, (t, ohlcv, phase1_result) in enumerate(phase1_passes):
+        if (idx + 1) % 10 == 0 or idx == len(phase1_passes) - 1:
+            print(f"   수급 {idx+1}/{len(phase1_passes)}")
+        inv = fetch_investor_5d_lightweight(t)
+        # Phase 2 재계산. 수급 fetch 실패 시 Phase 1 결과 그대로 사용.
+        result = compute_screener_score(ohlcv, investor_5d=inv) or phase1_result
         if not result:
             continue
         if result["score"] < min_score:
@@ -586,6 +744,7 @@ def run_screener(holdings_set, universe=None, top_n=8, min_score=5.0):
             "score": result["score"],
             "breakdown": result["breakdown"],
             "summary": result["summary"],
+            "investor_5d": inv,
             "last_price": ohlcv[-1]["close"],
             "as_of": ohlcv[-1]["date"],
         })
@@ -600,8 +759,9 @@ def run_screener(holdings_set, universe=None, top_n=8, min_score=5.0):
             "universe": "KOSPI 200 + KOSDAQ 150",
             "universe_size": len(universe),
             "min_score": min_score,
+            "phase1_cutoff": phase1_cutoff,
             "top_n": top_n,
-            "engine": "월가 시니어 PM 스타일 기술적 복합 스코어링 (Stage 2/MA정배열/Pullback/BB Squeeze/RSI rebound + 고점 근접 페널티)",
+            "engine": "2-phase: Phase 1 기술적(Stage 2/정배열/5↗20·20↗60 골든크로스/Pullback/BB Squeeze·반등/RSI/Volume) + Phase 2 수급(외인·기관 3일 연속). 52주 고점은 Stage 2 동반시 면제, 그 외 -0.5.",
             "warning": "기술적 셋업만 봄. 실적·공시·매크로 미반영. 최종 판단은 유저 책임.",
             "generator": "build.py v2",
         },

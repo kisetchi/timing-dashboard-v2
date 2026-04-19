@@ -174,6 +174,22 @@ a{color:var(--accent);text-decoration:none}
   font-size:10px;color:var(--text-muted);line-height:1.5}
 .program-section .title{font-size:11px;color:var(--text-dim);font-weight:600;margin-bottom:4px}
 
+/* 이동평균선 섹션 */
+.ma-section{margin-top:10px;padding:10px;background:var(--bg-card);border-radius:8px;border:1px solid var(--border)}
+.ma-section .title{font-size:11px;color:var(--text-dim);font-weight:600;margin-bottom:6px}
+.ma-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 10px;margin-bottom:6px}
+.ma-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;gap:6px}
+.ma-row .ma-lbl{display:flex;align-items:center;gap:4px;color:var(--text-dim);min-width:42px}
+.ma-row .ma-sw{display:inline-block;width:8px;height:2px;border-radius:1px}
+.ma-row .ma-val{font-variant-numeric:tabular-nums;color:var(--text)}
+.ma-row .ma-rel{font-size:10px;font-variant-numeric:tabular-nums;min-width:56px;text-align:right}
+.ma-row .ma-rel.above{color:var(--sig-buy)}
+.ma-row .ma-rel.below{color:var(--sig-sell)}
+.ma-crosses{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;padding-top:6px;border-top:1px dashed var(--border)}
+.cross-pill{padding:2px 7px;border-radius:9px;font-size:10px;font-weight:500;border:1px solid var(--border);color:var(--text-dim)}
+.cross-pill.golden{background:rgba(220,38,38,.12);color:#fca5a5;border-color:rgba(220,38,38,.3)}
+.cross-pill.dead{background:rgba(59,130,246,.12);color:#93c5fd;border-color:rgba(59,130,246,.3)}
+
 /* 섹션 구분 */
 .section-title{font-size:13px;font-weight:600;color:var(--text-dim);
   margin:22px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--border);
@@ -522,7 +538,52 @@ function computeSignal(data, position){
   else if(score <= -3) label = 'trim';
   else label = 'hold';
 
-  return {score, label, breakdown};
+  // 포지션 상태에 따른 서브타입 — 평단 대비 P&L 구간에 따라 Trim/Hold 해석이 달라짐
+  // profit: +10%↑ / flat: -5%~+10% / loss: -5%↓ / none: 평단 없음(관심종목)
+  let positionVariant = 'none';
+  let pnlPct = null;
+  if(position && position.avg_price_krw){
+    pnlPct = (current - position.avg_price_krw) / position.avg_price_krw;
+    if(pnlPct >= 0.10) positionVariant = 'profit';
+    else if(pnlPct >= -0.05) positionVariant = 'flat';
+    else positionVariant = 'loss';
+  }
+
+  return {score, label, breakdown, positionVariant, pnlPct};
+}
+
+// Trim/Hold/Sell 같은 라벨을 포지션 P&L 에 따라 세분화한 서브라벨.
+// 같은 "축소"여도 +20% 익절 검토와 -15% 손절 검토는 근거와 행동이 전혀 다름.
+function subLabelText(label, variant){
+  if(variant === 'none') return '';
+  const map = {
+    'trim': {
+      'profit': '차익실현',
+      'flat':   '리스크 관리',
+      'loss':   '손절 검토',
+    },
+    'hold': {
+      'profit': '익절 관망',
+      'flat':   '중립 유지',
+      'loss':   '평단 복구 대기',
+    },
+    'sell': {
+      'profit': '익절 전환',
+      'flat':   '손실 전환',
+      'loss':   '손절 확정',
+    },
+    'strong-buy': {
+      'profit': '추세 가속',
+      'flat':   '적극 매수',
+      'loss':   '평단 복구 기회',
+    },
+    'buy': {
+      'profit': '추세 추가',
+      'flat':   '진입 적기',
+      'loss':   '물타기 검토',
+    },
+  };
+  return (map[label] && map[label][variant]) || '';
 }
 
 // KR 관행 + simplystock/키움 리테일 표준에 맞춘 5단계 한글 라벨
@@ -549,20 +610,73 @@ function signalHint(label){
   }[label] || '';
 }
 
-// 펼침 영역에 표시할 긴 해석 — 점수와 근거를 엮어 한 문장
+// 펼침 영역에 표시할 긴 해석 — 라벨 × 서브타입별로 완전히 다른 해석 텍스트.
+// 같은 "축소 −4"라도 +20% 익절 검토와 평단 근처 트렌드 약화와 −15% 손절 검토는 행동이 전혀 다르다.
 function interpretSignal(sig, position, hasPosition){
   if(!sig || sig.label === 'nodata') return '시그널 데이터 부족. OHLCV 20일 이상 확보 후 재계산.';
   const s = sig.score ?? 0;
+  const v = sig.positionVariant || 'none';
+  const pnl = sig.pnlPct;
+  const pnlTxt = (pnl !== null && pnl !== undefined) ? `평단 대비 ${pnl>=0?'+':''}${(pnl*100).toFixed(1)}%` : '평단 정보 없음';
   const hasInvestor = (sig.breakdown || []).some(b => (b[0]||'').includes('외국인') || (b[0]||'').includes('기관'));
-
   const pieces = [];
-  if(s >= 6) pieces.push(`**강력매수 영역(+${s})**: 기술·수급·포지션 조건 다수 충족`);
-  else if(s >= 3) pieces.push(`**매수 영역(+${s})**: 우호적 셋업 우세`);
-  else if(s <= -6) pieces.push(`**매도 영역(${s})**: 기술·수급 동반 악화, 하방 리스크 경고`);
-  else if(s <= -3) pieces.push(`**축소 영역(${s})**: 부분 차익실현 또는 비중 점검 권고`);
-  else pieces.push(`**관망 영역(${s>=0?'+':''}${s})**: 명확한 방향성 없음, 추격 불필요`);
 
-  if(!hasInvestor) pieces.push('수급 데이터가 엔진 점수에 반영되지 않은 상태(투자자별 거래 5일 미만).');
+  // 헤더: 점수 + 서브분류
+  const sub = subLabelText(sig.label, v);
+  const headerByLabel = {
+    'strong-buy': `강력매수 영역(+${s})`,
+    'buy':        `매수 영역(+${s})`,
+    'hold':       `관망 영역(${s>=0?'+':''}${s})`,
+    'trim':       `축소 영역(${s})`,
+    'sell':       `매도 영역(${s})`,
+  };
+  pieces.push(`**${headerByLabel[sig.label] || sig.label}** · ${sub || '포지션 무관'} · ${pnlTxt}`);
+
+  // 라벨 × 서브타입별 맞춤 해석
+  if(sig.label === 'trim'){
+    if(v === 'profit'){
+      pieces.push('수익 구간에서 기술·수급이 꺾이는 신호. **부분 차익실현(1/3~1/2)**으로 이익을 실현하고, 남은 물량은 단기 목표가·손절가 유지. 지금 청산할 이유보다 "이익을 지킬 규율"이 핵심.');
+    } else if(v === 'flat'){
+      pieces.push('평단 근처에서 추세가 약화. 손실 전환 위험이 쌓이고 있으니 **손절가 이탈 여부를 먼저 점검**하고, 비중을 한 단계 축소해 다음 진입 여력을 확보하는 구간.');
+    } else if(v === 'loss'){
+      pieces.push('이미 손실 구간에서 추가 악화 신호. **물타기 유혹 경계** — 엔진은 "확률상 평단 회복이 어렵다"고 보고 있음. 손절가 근접 시 원칙대로 청산하고, 회복 시나리오(thesis)가 여전히 유효한지 별도 리서치로 재검증.');
+    } else {
+      pieces.push('포지션 없음. 기술·수급이 약하므로 진입 보류.');
+    }
+  }
+  else if(sig.label === 'hold'){
+    if(v === 'profit'){
+      pieces.push('이익 구간에서 방향성 뚜렷하지 않음. **현 비중 유지**, 추가 매수 자제. 손절가를 평단 위로 끌어올리는 trailing stop 고려 구간.');
+    } else if(v === 'flat'){
+      pieces.push('평단 근처 횡보. 신규 의사결정 신호 아님. 장기 목표가·단기 목표가·손절가 재확인만.');
+    } else if(v === 'loss'){
+      pieces.push('손실 구간인데 기술적 신호는 중립. **회복 촉매가 없다면 시간 리스크 누적**. 섹터 로테이션·실적·매크로 측면에서 thesis 재검증이 우선.');
+    } else {
+      pieces.push('관심종목이지만 명확한 진입 신호 없음. 기준점까지 대기.');
+    }
+  }
+  else if(sig.label === 'sell'){
+    if(v === 'profit') pieces.push('이익 구간에서 기술·수급 동반 악화 → 대부분 청산하고 소량만 유지하거나 완전 청산. **익절을 손실로 되돌리지 말 것**.');
+    else if(v === 'flat') pieces.push('평단 근처에서 악화 → 손실 전환 직전. 엔진은 청산 권고. 손절가 이탈 여부가 최종 판단 기준.');
+    else if(v === 'loss') pieces.push('손실 구간에서 추가 악화. **손절 원칙대로 청산** — 감정적으로 버티는 건 포트폴리오 구조적 리스크.');
+    else pieces.push('포지션 없음. 매도 자체는 해당 없지만 공매도/숏 대상은 아님(시장 구조상).');
+  }
+  else if(sig.label === 'strong-buy'){
+    if(v === 'profit') pieces.push('이미 이익 구간인데 강한 매수 신호 → 추세 연장 구간. **부분 추가 매수는 가능**하나 평단 상승 리스크 감수. 손절가 재설정 필수.');
+    else if(v === 'flat') pieces.push('평단 근처에서 강한 매수 신호 → 진입 적기. 단 포지션 사이징(원래 목표 비중 대비) 확인.');
+    else if(v === 'loss') pieces.push('손실 구간에서 강한 반등 신호 → **평단 복구 기회**. 단 물타기가 아니라 "재진입급 신호"라는 점에서 기술·수급 동시 충족 여부 breakdown 재확인.');
+    else pieces.push('관심종목 강한 매수 신호 → 신규 진입 적기. 목표가·손절가 사전 설정 필수.');
+  }
+  else if(sig.label === 'buy'){
+    if(v === 'profit') pieces.push('이익 구간에서 추가 매수 신호. **비중 한도 내에서만** 추가. 이미 평단 낮게 잡혀 있으니 무리 X.');
+    else if(v === 'flat') pieces.push('평단 근처에서 매수 신호 → 추가 매수 가능 구간이지만 "강력매수"만큼 확실하진 않음. 1/2 단위로 분할 진입 권장.');
+    else if(v === 'loss') pieces.push('손실 구간에서 매수 신호. **물타기 검토 가능하나 신중** — breakdown 에 기술적 근거가 약하면 평단만 낮추고 회복 안 되는 함정.');
+    else pieces.push('관심종목 매수 신호. 기준점 통과 시 1/2 단위 분할 진입.');
+  }
+
+  // 수급 데이터 누락 경고
+  if(!hasInvestor) pieces.push('⚠ 수급 데이터가 엔진 점수에 반영되지 않음(투자자별 거래 5일 미만).');
+  // 손절선 고지
   if(hasPosition && position?.stop_price_krw){
     pieces.push(`손절가 ${fmt(position.stop_price_krw)}원이 최종 방어선 — 이탈 시 시그널과 무관하게 청산 고려.`);
   }
@@ -871,9 +985,11 @@ function renderCard(p, sig){
   const supplySig = computeSupplySignals(d?.investor_trading_30d);
   const shortSum = computeShortSummary(d?.short_balance_30d);
 
+  const sub = sig ? subLabelText(sig.label, sig.positionVariant || 'none') : '';
+  const hint = sub || signalHint(sig?.label || 'nodata');
   const sigHTML = sig?.label === 'nodata'
     ? `<div class="sig nodata">데이터없음</div>`
-    : `<div class="sig ${sig.label}">${labelText(sig.label)}<span class="score">${sig.score>=0?'+':''}${sig.score}</span><span class="hint">${signalHint(sig.label)}</span></div>`;
+    : `<div class="sig ${sig.label}">${labelText(sig.label)}<span class="score">${sig.score>=0?'+':''}${sig.score}</span><span class="hint">${hint}</span></div>`;
 
   // 강도 게이지: -6 ~ +6 클램핑 후 % 위치로 변환
   const gaugeHTML = (sig && sig.label !== 'nodata') ? (() => {
@@ -1026,6 +1142,9 @@ function renderCard(p, sig){
     ? renderProgramSection(d.program_trading_30d)
     : '';
 
+  // 이동평균선 상태 요약 — 현재 가격 대비 MA 위치 + 최근 교차 탐지
+  const maHTML = renderMASection(d, cur);
+
   return `
   <div class="card" data-ticker="${p.ticker}" data-pos='${JSON.stringify(p).replace(/'/g,"&#39;")}'>
     <div class="row1">
@@ -1049,17 +1168,88 @@ function renderCard(p, sig){
       <div class="chart-wrap"><canvas class="price-canvas"></canvas>
         <div class="chart-legend">
           <span><span class="sw" style="background:var(--text)"></span>가격</span>
+          <span><span class="sw" style="background:rgba(249,115,22,.85)"></span>MA20</span>
+          <span><span class="sw" style="background:rgba(167,139,250,.8)"></span>MA60</span>
+          <span><span class="sw" style="background:rgba(234,179,8,.75)"></span>MA200</span>
           ${p.avg_price_krw?`<span><span class="sw" style="background:var(--text-muted);border-top:1px dashed"></span>평단</span>`:''}
           ${p.target_price_krw?`<span><span class="sw" style="background:var(--sig-buy)"></span>장기목표</span>`:''}
           ${p.short_target_price_krw?`<span><span class="sw" style="background:var(--accent)"></span>2M목표</span>`:''}
           ${p.stop_price_krw?`<span><span class="sw" style="background:var(--sig-sell)"></span>손절</span>`:''}
         </div>
       </div>
+      ${maHTML}
       ${supplyHTML}
       ${shortHTML}
       ${programHTML}
     </div>
   </div>`;
+}
+
+// 이동평균선 상태 박스. 현재가 대비 MA5/MA20/MA60/MA200 위치 + 교차 상태 배지.
+function renderMASection(d, cur){
+  if(!d) return '';
+  const closes = (d.ohlcv_6m || []).map(x => x.close);
+  if(closes.length < 20 || !cur) return '';
+  const ma5   = sma(closes, 5).at(-1);
+  const ma20a = sma(closes, 20);
+  const ma60a = sma(closes, 60);
+  const ma200a = sma(closes, 200);
+  const ma20 = ma20a.at(-1);
+  const ma60 = ma60a.at(-1);
+  const ma200 = ma200a.at(-1);
+
+  const row = (label, v, color) => {
+    if(v === null || v === undefined || isNaN(v)) {
+      return `<div class="ma-row"><span class="ma-lbl"><span class="ma-sw" style="background:${color}"></span>${label}</span><span class="ma-val">—</span><span class="ma-rel">—</span></div>`;
+    }
+    const rel = (cur - v) / v;
+    const relTxt = (rel >= 0 ? '+' : '') + (rel*100).toFixed(2) + '%';
+    const above = rel >= 0;
+    return `<div class="ma-row">
+      <span class="ma-lbl"><span class="ma-sw" style="background:${color}"></span>${label}</span>
+      <span class="ma-val">${fmt(v)}</span>
+      <span class="ma-rel ${above?'above':'below'}">${above?'▲':'▼'} ${relTxt}</span>
+    </div>`;
+  };
+
+  // 최근 교차 탐지
+  const detectCross = (short, long, window=20) => {
+    const n = short.length;
+    for(let i = n - 1; i > Math.max(n - window - 1, 0); i--){
+      const ps = short[i-1], cs = short[i], pl = long[i-1], cl = long[i];
+      if(ps == null || cs == null || pl == null || cl == null) continue;
+      if(ps <= pl && cs > cl) return {type:'golden', ago: (n-1) - i};
+      if(ps >= pl && cs < cl) return {type:'dead', ago: (n-1) - i};
+    }
+    return null;
+  };
+  const gcShort = detectCross(sma(closes, 5), ma20a, 5);
+  const gcMid = detectCross(ma20a, ma60a, 20);
+  const gcLong = detectCross(ma60a, ma200a, 60);
+
+  const crossBadge = (name, cr) => {
+    if(!cr) return `<span class="cross-pill neutral">${name} 중립</span>`;
+    const cls = cr.type === 'golden' ? 'golden' : 'dead';
+    const txt = cr.type === 'golden' ? '골든크로스' : '데드크로스';
+    return `<span class="cross-pill ${cls}">${name} ${txt} · ${cr.ago}일전</span>`;
+  };
+
+  return `
+    <div class="ma-section">
+      <div class="title">이동평균선 상태</div>
+      <div class="ma-grid">
+        ${row('MA5',   ma5,   'rgba(249,115,22,.9)')}
+        ${row('MA20',  ma20,  'rgba(249,115,22,.85)')}
+        ${row('MA60',  ma60,  'rgba(167,139,250,.8)')}
+        ${row('MA200', ma200, 'rgba(234,179,8,.75)')}
+      </div>
+      <div class="ma-crosses">
+        ${crossBadge('5↔20', gcShort)}
+        ${crossBadge('20↔60', gcMid)}
+        ${crossBadge('60↔200', gcLong)}
+      </div>
+    </div>
+  `;
 }
 
 // 프로그램 매매 섹션 (Feature D — 데이터 수집 구현 후 활성화)
@@ -1089,28 +1279,42 @@ function drawMiniChart(canvas, ticker, getPos){
   const d = state.data[ticker];
   if(!d) return;
   const pos = getPos();
-  const ohlcv = (d.ohlcv_6m || []).slice(-90);
-  if(ohlcv.length < 2) return;
+  // MA200 는 200일 이상 필요. 전체 OHLCV 로 계산 후 마지막 90일만 잘라 그림.
+  const full = d.ohlcv_6m || [];
+  if(full.length < 2) return;
+  const fullCloses = full.map(x => x.close);
+  const fullMa20  = sma(fullCloses, 20);
+  const fullMa60  = sma(fullCloses, 60);
+  const fullMa200 = sma(fullCloses, 200);
+
+  const ohlcv = full.slice(-90);
+  const startIdx = full.length - ohlcv.length;
+  const closes = ohlcv.map(x => x.close);
+  const ma20  = fullMa20.slice(startIdx);
+  const ma60  = fullMa60.slice(startIdx);
+  const ma200 = fullMa200.slice(startIdx);
+
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth, H = canvas.clientHeight;
   canvas.width = W * dpr; canvas.height = H * dpr;
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
 
-  const closes = ohlcv.map(x => x.close);
   const lines = [];
   if(pos.avg_price_krw) lines.push({v: pos.avg_price_krw, style:'rgba(154,167,179,.8)', dash:[4,3]});
   if(pos.target_price_krw) lines.push({v: pos.target_price_krw, style:'rgba(59,130,246,.8)', dash:[6,4]});
   if(pos.short_target_price_krw) lines.push({v: pos.short_target_price_krw, style:'rgba(96,165,250,.9)', dash:[3,2]});
   if(pos.stop_price_krw) lines.push({v: pos.stop_price_krw, style:'rgba(220,38,38,.8)', dash:[6,4]});
 
-  const allVals = closes.concat(lines.map(l => l.v));
+  // Y축 범위 계산 — MA 라인도 고려
+  const maVals = [...ma20, ...ma60, ...ma200].filter(v => v !== null && !isNaN(v));
+  const allVals = closes.concat(lines.map(l => l.v)).concat(maVals);
   const mn = Math.min(...allVals), mx = Math.max(...allVals);
-  const pad = (mx - mn) * 0.05;
+  const pad = (mx - mn) * 0.05 || 1;
   const minY = mn - pad, maxY = mx + pad;
   const py = v => H - ((v - minY) / (maxY - minY)) * H;
 
-  // 가로 수평선들
+  // 가로 수평선들 (평단/목표/손절)
   ctx.lineWidth = 1;
   for(const l of lines){
     ctx.strokeStyle = l.style;
@@ -1122,7 +1326,25 @@ function drawMiniChart(canvas, ticker, getPos){
   }
   ctx.setLineDash([]);
 
-  // 가격선
+  // 이동평균선들 — MA200(노랑/장기), MA60(보라/중기), MA20(주황/단기)
+  const drawMA = (series, color, width) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    let started = false;
+    series.forEach((v, i) => {
+      if(v === null || v === undefined || isNaN(v)) return;
+      const x = (i / (series.length - 1)) * W;
+      const y = py(v);
+      if(!started){ ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
+    });
+    ctx.stroke();
+  };
+  drawMA(ma200, 'rgba(234,179,8,.75)', 1);   // MA200 노랑 — 장기 추세선 (Stage 2/4 기준)
+  drawMA(ma60,  'rgba(167,139,250,.8)', 1);   // MA60  보라 — 중기
+  drawMA(ma20,  'rgba(249,115,22,.85)', 1.2); // MA20  주황 — 단기
+
+  // 가격선 (최상단)
   ctx.strokeStyle = '#e6edf3';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
