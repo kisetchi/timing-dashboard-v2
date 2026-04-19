@@ -1,0 +1,66 @@
+name: Refresh data
+
+# 매일 KST 16:30 (= UTC 07:30) 장마감 후 자동 실행
+# 주의: pykrx 가 GitHub Actions runner(Azure IP 대역)에서 KRX 차단될 가능성 있음.
+# 초기 1~2주는 실패 모니터링 필요. 반복 실패 시 본 workflow 비활성화 후 로컬 수동 갱신으로 전환.
+on:
+  schedule:
+    - cron: "30 7 * * 1-5"   # 월~금 KST 16:30
+  workflow_dispatch:          # 수동 트리거도 가능
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pykrx pandas
+
+      - name: Run build (보유 + 관심 종목만, 빠른 갱신)
+        id: build
+        run: |
+          # 이 workflow 는 timing-dashboard-v2 가 레포 루트라고 가정.
+          # 다른 경로라면 working-directory 추가 또는 path 조정.
+          python build.py --fetch
+        continue-on-error: true
+
+      - name: Run full screener (월/목만)
+        if: github.event.schedule == '30 7 * * 1' || github.event.schedule == '30 7 * * 4'
+        run: |
+          python build.py --full
+        continue-on-error: true
+
+      - name: Check for changes
+        id: changes
+        run: |
+          if git diff --quiet docs/; then
+            echo "changed=false" >> $GITHUB_OUTPUT
+          else
+            echo "changed=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit & push
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/
+          git commit -m "chore(data): auto refresh $(date -u +%Y-%m-%d_%H:%M)"
+          git push
+
+      - name: Failure notification placeholder
+        if: failure()
+        run: |
+          echo "::warning::데이터 갱신 실패. pykrx 가 GitHub Actions IP 에서 차단됐을 수 있음."
+          echo "로컬에서 python build.py 수동 실행 필요."
+          # 필요 시 Slack/Discord webhook 연동 추가. 초기는 Actions 탭에서 수동 체크.

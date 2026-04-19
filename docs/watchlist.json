@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "last_updated": "2026-04-19",
+    "note": "관심종목(미보유). 실제 매수 시 portfolio.json 으로 이동."
+  },
+  "items": [
+    {
+      "ticker": "035720.KS",
+      "name": "카카오",
+      "target_price_krw": null,
+      "stop_price_krw": null,
+      "tag": "watch",
+      "note": "예시 엔트리 — 실매수 전 별도 stock-research 필요. target/stop 비워둠."
+    }
+  ]
+}

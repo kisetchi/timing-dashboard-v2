@@ -1,0 +1,25 @@
+# 민감 정보 차단 — 절대 배포 금지
+# portfolio.json (루트) 의 평가금·수량·비중 정보가 실수로라도 레포에 들어가면 안 된다.
+../portfolio.json
+/portfolio.json
+
+# stock-data-prep 의 raw output (티커별 날짜 JSON). 여기엔 아무 금액·수량도 없지만
+# 대용량이라 레포 커지면 GitHub Pages 로드 시간에 영향. public/data/ 로 정규화된 것만 배포.
+../stock-data-prep/output/
+/stock-data-prep/
+
+# Python 캐시
+__pycache__/
+*.pyc
+
+# 로컬 설정
+.venv/
+.env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 로그
+*.log
+build.log

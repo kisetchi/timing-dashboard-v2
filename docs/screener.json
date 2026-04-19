@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "schema_version": "2.0",
+    "last_updated": "2026-04-20 00:50",
+    "status": "not_run",
+    "reason": "테스트 실행 — --full 미사용"
+  },
+  "items": []
+}

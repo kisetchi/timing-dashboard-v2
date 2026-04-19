@@ -1,0 +1,22 @@
+{
+  "meta": {
+    "schema_version": "2.0",
+    "last_updated": "2026-04-20 01:02",
+    "generator": "build.py v2"
+  },
+  "files": {
+    "000660.KS": "data/000660.KS.json",
+    "005380.KS": "data/005380.KS.json",
+    "005490.KS": "data/005490.KS.json",
+    "005930.KS": "data/005930.KS.json",
+    "006360.KS": "data/006360.KS.json",
+    "010120.KS": "data/010120.KS.json",
+    "035720.KS": "data/035720.KS.json",
+    "103590.KS": "data/103590.KS.json",
+    "267260.KS": "data/267260.KS.json",
+    "298380.KQ": "data/298380.KQ.json",
+    "329180.KS": "data/329180.KS.json",
+    "375500.KS": "data/375500.KS.json",
+    "487240.KS": "data/487240.KS.json"
+  }
+}
