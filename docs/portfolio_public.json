@@ -1,7 +1,7 @@
 {
   "meta": {
     "schema_version": "2.0",
-    "last_updated": "2026-04-20 01:52",
+    "last_updated": "2026-04-20 02:24",
     "note": "공개 가능 필드만 포함. 금액·수량·비중 정보는 루트 portfolio.json(로컬 전용)에서 제거됨.",
     "target_stop_rationale": "시드 9천만 + 약간 공격적 리스크 테이킹(스케일 7/10). Target=애널리스트 컨센서스 상단 또는 +25% upside, Stop=이익 종목은 평단 위 trailing, 손실 종목은 평단 -12~-16% 또는 기술적 지지선. Regime: Reflation(2026-04-20 기준).",
     "generator": "build.py v2"

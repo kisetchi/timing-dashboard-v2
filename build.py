@@ -550,7 +550,7 @@ def sync_watchlist():
 # Step 4. 스크리너 실행
 # ────────────────────────────────────────────────────────────────
 
-def run_screener(holdings_set, universe=None, top_n=5, min_score=6.0):
+def run_screener(holdings_set, universe=None, top_n=8, min_score=5.0):
     """
     KOSPI 200 + KOSDAQ 150 유니버스에서 기술적 스코어 상위 종목 추출.
     - holdings_set 에 포함된 티커는 제외
@@ -726,8 +726,8 @@ def main():
 
     # Step 3. 스크리너
     if args.full and not args.dry_run:
-        top = run_screener(kr_tickers, top_n=5, min_score=6.0)
-        print(f"✓ screener.json: {len(top)}개 후보 (score >= 6)")
+        top = run_screener(kr_tickers, top_n=8, min_score=5.0)
+        print(f"✓ screener.json: {len(top)}개 후보 (score >= 5)")
     elif not args.dry_run:
         write_empty_screener("--full 옵션으로 실행 필요 (주 2회 권장)")
         print(f"✓ screener.json: 미실행 placeholder (--full 로 갱신)")

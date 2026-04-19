@@ -9,9 +9,10 @@
 :root{
   --bg:#0b0f14;--bg-card:#141a22;--bg-elev:#1c2530;--border:#232e3b;
   --text:#e6edf3;--text-dim:#9aa7b3;--text-muted:#6b7684;
-  --sig-strong-buy:#2563eb;--sig-buy:#3b82f6;--sig-hold:#64748b;
-  --sig-trim:#f59e0b;--sig-sell:#dc2626;
-  --gain:#ef4444;--loss:#3b82f6;  /* KR 관행: 상승=빨강, 하락=파랑 */
+  /* 시그널 색상 — KR 관행: 매수=빨강(상승), 매도=파랑(하락), 관망=회색 */
+  --sig-strong-buy:#b91c1c; --sig-buy:#dc2626; --sig-hold:#64748b;
+  --sig-trim:#3b82f6;       --sig-sell:#1d4ed8;
+  --gain:#ef4444;--loss:#3b82f6;
   --accent:#60a5fa;--warn:#f59e0b;--danger:#dc2626;
   --radius:10px;
 }
@@ -75,9 +76,25 @@ a{color:var(--accent);text-decoration:none}
 .sig.strong-buy{background:var(--sig-strong-buy);color:#fff}
 .sig.buy{background:var(--sig-buy);color:#fff}
 .sig.hold{background:var(--sig-hold);color:#fff}
-.sig.trim{background:var(--sig-trim);color:#000}
+.sig.trim{background:var(--sig-trim);color:#fff}
 .sig.sell{background:var(--sig-sell);color:#fff}
 .sig.nodata{background:var(--bg-elev);color:var(--text-muted)}
+.sig .hint{display:block;font-size:9px;opacity:0.85;font-weight:500;margin-top:2px;
+  line-height:1.15;max-width:80px;white-space:normal;letter-spacing:-0.3px}
+
+/* 강도 게이지 바 (-6 ~ +6) */
+.sig-gauge{margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)}
+.sig-gauge .gauge-row{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text-muted)}
+.sig-gauge .gauge-row .end{flex-shrink:0;width:32px;text-align:center}
+.sig-gauge .gauge-row .bar{flex:1;height:6px;border-radius:3px;position:relative;
+  background:linear-gradient(to right,
+    var(--sig-sell) 0%, var(--sig-trim) 25%, var(--sig-hold) 50%,
+    var(--sig-buy) 75%, var(--sig-strong-buy) 100%)}
+.sig-gauge .gauge-row .bar::before{content:'';position:absolute;top:-2px;bottom:-2px;
+  width:2px;background:var(--text);border-radius:1px;left:var(--pos,50%);
+  box-shadow:0 0 0 1.5px var(--bg-card)}
+.sig-gauge .interpret{font-size:10px;color:var(--text-dim);margin-top:6px;padding:6px 8px;
+  background:var(--bg-elev);border-radius:4px;border-left:2px solid var(--accent);line-height:1.5}
 
 .gain{color:var(--gain)}.loss{color:var(--loss)}
 
@@ -169,6 +186,10 @@ a{color:var(--accent);text-decoration:none}
 .scr-card .rank{display:inline-block;min-width:22px;padding:2px 6px;background:var(--accent);color:#000;
   border-radius:4px;font-weight:700;font-size:11px;margin-right:8px}
 .scr-card .scr-score{float:right;font-size:11px;color:var(--accent);font-weight:700;margin-top:4px}
+.scr-reason{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.scr-reason .pill{padding:2px 8px;border-radius:10px;font-size:10px;font-weight:500;
+  background:rgba(220,38,38,.14);color:#fca5a5;border:1px solid rgba(220,38,38,.32)}
+.scr-card .dist{font-size:10px;color:var(--text-muted);margin-left:4px}
 
 /* 빈 상태 */
 .empty{padding:40px 20px;text-align:center;color:var(--text-muted);font-size:12px}
@@ -504,8 +525,48 @@ function computeSignal(data, position){
   return {score, label, breakdown};
 }
 
+// KR 관행 + simplystock/키움 리테일 표준에 맞춘 5단계 한글 라벨
 function labelText(label){
-  return {'strong-buy':'Strong Buy','buy':'Buy','hold':'Hold','trim':'Trim','sell':'Sell','nodata':'데이터 없음'}[label] || label;
+  return {
+    'strong-buy':'강력매수',
+    'buy':'매수',
+    'hold':'관망',
+    'trim':'축소',
+    'sell':'매도',
+    'nodata':'데이터 없음',
+  }[label] || label;
+}
+
+// 점수별 짧은 힌트 (카드 sig 박스 아래 뜨는 부가 설명. 4~5글자로 제한 — 모바일 폭)
+function signalHint(label){
+  return {
+    'strong-buy':'동반 강세',
+    'buy':'우호 셋업',
+    'hold':'중립',
+    'trim':'차익 검토',
+    'sell':'리스크 경고',
+    'nodata':'',
+  }[label] || '';
+}
+
+// 펼침 영역에 표시할 긴 해석 — 점수와 근거를 엮어 한 문장
+function interpretSignal(sig, position, hasPosition){
+  if(!sig || sig.label === 'nodata') return '시그널 데이터 부족. OHLCV 20일 이상 확보 후 재계산.';
+  const s = sig.score ?? 0;
+  const hasInvestor = (sig.breakdown || []).some(b => (b[0]||'').includes('외국인') || (b[0]||'').includes('기관'));
+
+  const pieces = [];
+  if(s >= 6) pieces.push(`**강력매수 영역(+${s})**: 기술·수급·포지션 조건 다수 충족`);
+  else if(s >= 3) pieces.push(`**매수 영역(+${s})**: 우호적 셋업 우세`);
+  else if(s <= -6) pieces.push(`**매도 영역(${s})**: 기술·수급 동반 악화, 하방 리스크 경고`);
+  else if(s <= -3) pieces.push(`**축소 영역(${s})**: 부분 차익실현 또는 비중 점검 권고`);
+  else pieces.push(`**관망 영역(${s>=0?'+':''}${s})**: 명확한 방향성 없음, 추격 불필요`);
+
+  if(!hasInvestor) pieces.push('수급 데이터가 엔진 점수에 반영되지 않은 상태(투자자별 거래 5일 미만).');
+  if(hasPosition && position?.stop_price_krw){
+    pieces.push(`손절가 ${fmt(position.stop_price_krw)}원이 최종 방어선 — 이탈 시 시그널과 무관하게 청산 고려.`);
+  }
+  return pieces.join(' · ');
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -812,7 +873,23 @@ function renderCard(p, sig){
 
   const sigHTML = sig?.label === 'nodata'
     ? `<div class="sig nodata">데이터없음</div>`
-    : `<div class="sig ${sig.label}">${labelText(sig.label)}<span class="score">${sig.score>=0?'+':''}${sig.score}</span></div>`;
+    : `<div class="sig ${sig.label}">${labelText(sig.label)}<span class="score">${sig.score>=0?'+':''}${sig.score}</span><span class="hint">${signalHint(sig.label)}</span></div>`;
+
+  // 강도 게이지: -6 ~ +6 클램핑 후 % 위치로 변환
+  const gaugeHTML = (sig && sig.label !== 'nodata') ? (() => {
+    const raw = sig.score ?? 0;
+    const clamped = Math.max(-6, Math.min(6, raw));
+    const pos = ((clamped + 6) / 12) * 100;  // 0% = -6 (강력매도), 100% = +6 (강력매수)
+    return `
+      <div class="sig-gauge">
+        <div class="gauge-row">
+          <span class="end" style="color:#1d4ed8">매도</span>
+          <div class="bar" style="--pos:${pos}%"></div>
+          <span class="end" style="color:#b91c1c">매수</span>
+        </div>
+      </div>
+    `;
+  })() : '';
 
   // 반전 배지
   const badges = [];
@@ -963,9 +1040,11 @@ function renderCard(p, sig){
       ${sigHTML}
     </div>
     ${metricsHTML}
+    ${gaugeHTML}
     ${noteHTML}
     <div class="expand">
       ${p.thesis ? `<div class="thesis">${p.thesis}</div>` : ''}
+      <div class="sig-gauge"><div class="interpret">${interpretSignal(sig, p, p._type==='holding')}</div></div>
       <div class="breakdown">${bdHTML || '<div class="bd"><span>—</span><span>0</span></div>'}</div>
       <div class="chart-wrap"><canvas class="price-canvas"></canvas>
         <div class="chart-legend">
@@ -1201,6 +1280,21 @@ function renderScrCard(it, idx){
     </div>`;
   }).join('');
   const s = it.summary || {};
+
+  // 추천 사유 TL;DR — 플러스 가중치 상위 2~3개를 뽑아 한 줄로 압축
+  const topReasons = (it.breakdown || [])
+    .filter(b => b[1] > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(b => b[0]);
+  const reasonHTML = topReasons.length
+    ? `<div class="scr-reason">${topReasons.map(r => `<span class="pill">${r}</span>`).join('')}</div>`
+    : '';
+
+  // 현재가와 52주 고점 거리 (상단 페널티 가중 구간인지 표시)
+  const highDistPct = s.high_52w ? ((s.high_52w - s.current) / s.high_52w * 100) : null;
+  const highDistTxt = highDistPct !== null ? `52주고 ${highDistPct.toFixed(1)}% 아래` : '';
+
   return `
   <div class="scr-card">
     <div class="row1">
@@ -1209,11 +1303,12 @@ function renderScrCard(it, idx){
         <span class="name">${it.name || it.ticker}</span>
         <span class="ticker">${it.ticker}</span>
         <div style="font-size:11px;color:var(--text-muted);margin-top:2px">
-          ${fmt(it.last_price)}원 · ${it.as_of}
+          ${fmt(it.last_price)}원 · ${it.as_of}${highDistTxt?` · ${highDistTxt}`:''}
         </div>
       </div>
       <div class="scr-score">+${it.score}</div>
     </div>
+    ${reasonHTML}
     <div class="expand" style="display:block;margin-top:8px;padding-top:8px">
       <div class="breakdown">${bd}</div>
       <div style="font-size:10px;color:var(--text-muted);margin-top:8px;line-height:1.5">

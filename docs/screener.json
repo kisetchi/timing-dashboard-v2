@@ -1,9 +1,16 @@
 {
   "meta": {
     "schema_version": "2.0",
-    "last_updated": "2026-04-20 01:52",
-    "status": "not_run",
-    "reason": "--full 옵션으로 실행 필요 (주 2회 권장)"
+    "last_updated": "2026-04-20 02:24",
+    "universe": "KOSPI 200 + KOSDAQ 150",
+    "universe_size": 0,
+    "min_score": 5.0,
+    "top_n": 8,
+    "engine": "월가 시니어 PM 스타일 기술적 복합 스코어링 (Stage 2/MA정배열/Pullback/BB Squeeze/RSI rebound + 고점 근접 페널티)",
+    "warning": "기술적 셋업만 봄. 실적·공시·매크로 미반영. 최종 판단은 유저 책임.",
+    "generator": "build.py v2"
   },
+  "candidates_scanned": 0,
+  "candidates_passed_threshold": 0,
   "items": []
 }
